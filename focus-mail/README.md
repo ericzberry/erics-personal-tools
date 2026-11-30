@@ -1,20 +1,28 @@
 # Clearing
 
-A Chrome extension for fewer interruptions. It does two things:
+A Chrome extension for fewer interruptions. While focus is on it does two things:
 
 - **Holds new Gmail** and delivers it in batches at the times you choose.
-- **Puts a pause in front of distracting sites** during work hours.
+- **Puts a pause in front of distracting sites.**
+
+Focus is on during work hours (8:00–18:00, Monday to Friday by default) and during a
+focus session you start from the toolbar button (30 minutes, 1 hour or 2 hours) at any
+other time. Outside both, mail arrives as it comes and every site opens normally.
 
 The folder is still called `focus-mail` (the extension was first named Focus Mail), so
 the path Chrome loads it from has not changed.
 
 ## Mail delivery
 
-Between deliveries the inbox looks exactly as it did at the last
+In work hours, between deliveries the inbox looks exactly as it did at the last
 delivery: new mail doesn't appear, the unread counts in the tab title, the left
 menu and the red badge on the Mail icon are gone, and Gmail's desktop pop-ups are
 silenced. At each delivery time the held mail appears all at once, with one
-notification per account ("5 new emails").
+notification per account ("5 new emails"). When work hours end, everything still held
+comes in at once and mail then arrives as usual until they start again.
+
+In a focus session, mail is held from the moment the session starts and all of it comes
+in when the session ends (or at **Deliver now**). The delivery times don't apply.
 
 Gmail's AI Inbox is closed while mail is held: its menu entry is hidden and opening
 it lands on the inbox, because it summarizes new mail in a way that can't be filtered.
@@ -28,8 +36,7 @@ particular email, search for it and answer it as usual.
 
 ## Paused sites
 
-During work hours (8:00–18:00, Monday to Friday by default) a listed site opens to a
-pause screen instead of the site. The screen is a landscape drawn fresh each time, in
+While focus is on, a listed site opens to a pause screen instead of the site. The screen is a landscape drawn fresh each time, in
 one of six skies, with a line to read: a quotation, a question, a short note, or a
 breathing circle. Neither the sky nor the line is the one shown the time before.
 
@@ -38,14 +45,15 @@ breathing circle. Neither the sky nor the line is the one shown the time before.
   while the pause screen is in view, and the sun or moon climbs as it runs down.
 - The first wait is 20 seconds. Each time you continue, the next wait is 20 seconds
   longer (to 3 minutes at most), across all listed sites. The count starts over at the
-  next mail delivery time, or at midnight if there are no delivery times.
+  next mail delivery time (at midnight if there are none), or with each new focus session.
 - When the 5 minutes end, the site's open tabs go back to the pause screen.
 
 The default list is x.com, twitter.com, linkedin.com, wsj.com, nytimes.com,
 bloomberg.com, ft.com, cnbc.com, reddit.com, facebook.com, instagram.com and
-news.ycombinator.com. A site covers its subdomains. The list, the hours and the days
-are edited in the popup and saved per profile; the defaults in `src/pause.js` are what
-every profile starts from.
+news.ycombinator.com. A site covers its subdomains. The list, the work hours and the
+days are edited on the settings page (the popup's "Work hours & paused sites" row, or
+the extension's Options) and saved per profile; the defaults in `src/pause.js` are what
+every profile starts from. The settings page also suggests common sites to add.
 
 It is separate from Eric's Sidebar so it can run in any Chrome profile without the
 sidebar.
@@ -71,8 +79,10 @@ moment, then holds again), and the delivery times as
 chips: click one to change it, × to remove it, + to add one.
 Defaults are 8:00, 11:00, 14:00 and 17:00 every day. Settings are per profile.
 
-Below that are the paused sites (a switch, and chips to remove or add a site) and the
-work hours: a start and end time, and the days of the week.
+The top of the popup shows one of three states: work hours (the next delivery and
+**Deliver now**), a focus session (when it ends, **Deliver now** and **End focus**), or
+off the clock (mail arrives as it comes, and buttons to start a 30-minute, 1-hour or
+2-hour session). One row at the bottom opens the settings page.
 
 ## How it works
 
@@ -107,7 +117,13 @@ work hours: a start and end time, and the days of the week.
   from a random seed; `src/pause-words.js` holds the lines. Quotations are from
   public-domain works. Opened outside the extension, the page takes
   `?palette=&word=&count=&wait=&seed=` so one look can be reviewed.
-- `src/popup-pause.js` is the popup's site list and work hours.
+- `src/focus.js` decides whether focus is on (work hours or a running session) and the
+  mail cutoff that follows from it; the Gmail script, popup, background worker and
+  pause screen all use it. A session is `focusSession: { start, until }` in local storage.
+- `src/settings.html` + `settings.js` + `settings.css` are the settings page (work hours,
+  the site list with each site's favicon from Chrome's cache, and suggestions).
+- `tests/preview.html?page=popup|settings&state=hours|session|off` opens a page with a
+  stand-in for Chrome's storage, for design review in an ordinary browser.
 - `icons/icon.svg` is the icon's source; the PNGs beside it are rendered from it
   (headless Chrome screenshots of the SVG at 16, 32, 48 and 128 pixels).
 - `src/schedule.js` holds the schedule maths and is shared by the content script,

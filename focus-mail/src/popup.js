@@ -1,8 +1,12 @@
 const S = globalThis.FocusMailSchedule;
+const F = globalThis.FocusMailFocus;
+const P = globalThis.FocusMailPause;
 const $ = (id) => document.getElementById(id);
 
 let settings = { ...S.DEFAULT_SETTINGS };
 let manualCutoff = 0;
+let pause = P.withDefaults();
+let session = null;
 
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const minutesLabel = (m) => clock(new Date(2000, 0, 1, Math.floor(m / 60), m % 60));
@@ -25,25 +29,64 @@ function clockParts(t) {
   return { time, period: period ? period.value : '' };
 }
 
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const lengthLabel = (m) => (m < 60 ? `${m} min` : `${m / 60} hr`);
+
+// The hero says which of three states the profile is in: work hours (the next delivery),
+// a focus session (when it ends), or off the clock (mail arrives as it comes; start a session).
 function renderNext() {
   const now = Date.now();
-  const next = S.nextScheduled(now, settings.times);
+  const focus = F.state(now, pause, session);
   const on = settings.enabled;
   const box = document.querySelector('.next');
-  box.classList.toggle('off', !on);
-  box.classList.toggle('manual', on && !next);
-  $('next-label').textContent = on ? 'Next delivery' : 'Holding is off';
-  const { time, period } = on && next ? clockParts(next) : { time: '', period: '' };
-  $('next-time').textContent = !on ? 'Mail arrives as it comes' : next ? time : 'Only when you deliver';
-  $('next-period').textContent = period;
-  $('next-in').textContent = on && next ? untilLabel(next - now) : '';
-  // How far through the wait: from the last delivery (scheduled or Deliver now) to the next.
-  const from = S.cutoff(now, settings, manualCutoff);
+  const offClock = !focus.on;
+  const next = focus.why === 'session' ? session.until : S.nextScheduled(now, settings.times);
+  box.classList.toggle('off', offClock || !on);
+  box.classList.toggle('manual', !offClock && on && !next);
+  box.classList.toggle('session', focus.why === 'session');
+
+  let label;
+  let big;
+  if (offClock) {
+    const back = F.nextWorkStart(now, pause);
+    label = 'Off the clock';
+    big = 'Mail arrives as it comes';
+    $('next-in').textContent = '';
+    const sameDay = back && new Date(back).toDateString() === new Date(now).toDateString();
+    $('next-note').textContent = back ? `Work hours start ${sameDay ? 'at' : DAY[new Date(back).getDay()]} ${clock(back)}.` : '';
+  } else if (!on) {
+    label = focus.why === 'session' ? `Focus until ${clock(session.until)}` : 'Holding is off';
+    big = 'Mail arrives as it comes';
+    $('next-in').textContent = '';
+  } else {
+    label = focus.why === 'session' ? 'Focus session · mail at the end' : 'Next delivery';
+    big = next ? clockParts(next).time : 'Only when you deliver';
+    $('next-in').textContent = next ? untilLabel(next - now) : '';
+  }
+  if (!offClock) $('next-note').textContent = '';
+  $('next-label').textContent = label;
+  $('next-time').textContent = big;
+  $('next-period').textContent = !offClock && on && next ? clockParts(next).period : '';
+
+  // How far through the wait: from the last delivery (or the session's start) to the next.
+  const from = F.mailCutoff(now, settings, manualCutoff, pause, session);
   const track = $('track');
   track.hidden = !(on && next && Number.isFinite(from) && from > 0 && next > from);
   if (!track.hidden) track.style.setProperty('--p', Math.min(1, Math.max(0, (now - from) / (next - from))).toFixed(4));
+
   // UI-16: an action that does not apply is hidden, not disabled.
-  $('deliver').hidden = !on;
+  $('deliver').hidden = offClock || !on;
+  $('end-focus').hidden = focus.why !== 'session';
+  $('start-focus').hidden = !offClock;
+}
+
+function renderSettingsRow() {
+  const days = pause.days.length === 7 ? 'every day'
+    : pause.days.join() === '1,2,3,4,5' ? 'Mon–Fri'
+      : pause.days.map((d) => DAY[d]).join(', ') || 'no days';
+  const hours = `${minutesLabel(S.normalizeTimes([pause.start])[0])}–${minutesLabel(S.normalizeTimes([pause.end])[0])}, ${days}`;
+  const sites = pause.enabled ? `${pause.sites.length} site${pause.sites.length === 1 ? '' : 's'} paused` : 'site pausing off';
+  $('settings-sub').textContent = `${hours} · ${sites}`;
 }
 
 function renderTimes() {
@@ -116,7 +159,33 @@ function render() {
   $('enabled').checked = settings.enabled;
   renderTimes();
   renderNext();
+  renderSettingsRow();
 }
+
+for (const m of F.SESSION_LENGTHS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'length';
+  b.textContent = lengthLabel(m);
+  b.setAttribute('aria-label', `Focus for ${lengthLabel(m)}`);
+  b.addEventListener('click', () => {
+    session = F.startSession(Date.now(), m);
+    chrome.storage.local.set({ focusSession: session });
+    render();
+  });
+  $('lengths').append(b);
+}
+
+$('end-focus').addEventListener('click', () => {
+  session = null;
+  chrome.storage.local.remove('focusSession');
+  render();
+});
+
+$('open-settings').addEventListener('click', () => {
+  chrome.runtime.openOptionsPage();
+  window.close();
+});
 
 function save() {
   settings.times = S.normalizeTimes(settings.times).map(S.formatTime);
@@ -139,9 +208,14 @@ $('deliver').addEventListener('click', () => {
   setTimeout(() => { btn.textContent = 'Deliver now'; btn.classList.remove('done'); }, 1800);
 });
 
-Promise.all([chrome.storage.sync.get('settings'), chrome.storage.local.get('manualCutoff')]).then(([sync, local]) => {
+Promise.all([
+  chrome.storage.sync.get(['settings', 'pause']),
+  chrome.storage.local.get(['manualCutoff', 'focusSession']),
+]).then(([sync, local]) => {
   settings = { ...S.DEFAULT_SETTINGS, ...((sync && sync.settings) || {}) };
   manualCutoff = Number(local && local.manualCutoff) || 0;
+  pause = P.withDefaults(sync && sync.pause);
+  session = F.sessionRunning(Date.now(), local && local.focusSession) ? local.focusSession : null;
   render();
   document.body.classList.add('ready');
   // Keep the countdown and the track true while the popup stays open. The chips are left alone:

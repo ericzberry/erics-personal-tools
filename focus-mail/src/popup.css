@@ -248,43 +248,67 @@ button:focus-visible, .switch:focus-visible { outline: 2px solid var(--accent); 
 .add svg { width: 11px; height: 11px; }
 .add:hover { color: var(--accent); background: var(--accent-soft); box-shadow: none; }
 
-/* Paused sites and work hours. */
-.heading { display: flex; align-items: center; justify-content: space-between; margin: 16px 2px 8px; }
-.heading h2 { margin: 0; }
-.chip .label { padding: 0 2px 0 12px; }
-.chip.plain .time { padding-right: 12px; border-radius: 15px; }
-.chips .to { align-self: center; color: var(--muted); padding: 0 2px; }
-.days { margin-top: 8px; gap: 5px; }
-.day {
-  width: 30px;
-  height: 30px;
-  border-radius: 15px;
-  font-weight: 600;
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition: color 0.15s, background 0.15s, box-shadow 0.15s;
-}
-.day[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
-#site-form { margin-top: 8px; }
-#site-form label { display: block; margin: 0 2px 4px; font-size: 12px; color: var(--muted); }
-#site-input {
-  width: 100%;
-  height: 32px;
-  padding: 0 12px;
-  border: 0;
+.next-note { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.next-note:empty { display: none; }
+
+/* Hero actions: Deliver now, End focus, or the session lengths when off the clock. */
+.hero-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.hero-actions .primary { margin-top: 0; }
+.ghost {
+  padding: 7px 14px;
   border-radius: 10px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  transition: background 0.15s;
 }
-#site-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#site-error { margin: 4px 2px 0; font-size: 12px; color: #c8372d; }
-.paused-off #sites, .paused-off #hours, .paused-off #days { opacity: 0.5; }
+.ghost:hover { background: rgb(255 255 255 / 0.24); }
+.focus-start { margin-top: 14px; }
+.focus-prompt { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.lengths { display: flex; gap: 6px; }
+.length {
+  flex: 1;
+  height: 32px;
+  border-radius: 10px;
+  font-weight: 650;
+  color: #fff;
+  background: linear-gradient(135deg, var(--hero-a), var(--hero-b));
+  box-shadow: 0 3px 8px -3px rgb(58 43 184 / 0.55);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.length:hover { transform: translateY(-1px); box-shadow: 0 6px 12px -4px rgb(58 43 184 / 0.6); }
+.length:active { transform: scale(0.98); }
+/* A session is the same hero, a little warmer, so it reads as chosen rather than scheduled. */
+.next.session {
+  background:
+    radial-gradient(130% 90% at 0% 0%, rgb(255 255 255 / 0.2), transparent 55%),
+    radial-gradient(80% 90% at 100% 110%, #7a2f6f, transparent 70%),
+    linear-gradient(140deg, #8a6cff, #6a3fd0 55%, #b2508e);
+}
+
+/* One row leads to the settings page, where the site list and work hours live. */
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--raised);
+  transition: box-shadow 0.15s;
+}
+.settings-row:hover { box-shadow: inset 0 0 0 1px var(--line); }
+.settings-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.settings-title { font-weight: 600; }
+.settings-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.settings-row svg { width: 14px; height: 14px; color: var(--muted); flex: none; }
 
 /* One quiet entrance, once the saved settings are in. */
-.next, .chips { opacity: 0; transform: translateY(4px); }
-.ready .next, .ready .chips { opacity: 1; transform: none; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.next, .chips, .settings-row { opacity: 0; transform: translateY(4px); }
+.ready .next, .ready .chips, .ready .settings-row { opacity: 1; transform: none; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .ready .chips { transition-delay: 0.05s; }
 
 @media (prefers-reduced-motion: reduce) {

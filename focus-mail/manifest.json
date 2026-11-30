@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Clearing",
-  "version": "0.2.0",
-  "description": "Holds new Gmail for delivery in batches, and puts a pause in front of distracting sites during work hours.",
+  "version": "0.3.0",
+  "description": "Holds new Gmail for delivery in batches and puts a pause in front of distracting sites \u2014 during work hours, or in a focus session you start.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -15,7 +15,8 @@
     "scripting",
     "tabs",
     "webNavigation",
-    "alarms"
+    "alarms",
+    "favicon"
   ],
   "host_permissions": [
     "https://mail.google.com/*"
@@ -49,6 +50,8 @@
       ],
       "js": [
         "src/schedule.js",
+        "src/pause.js",
+        "src/focus.js",
         "src/urgent.js",
         "src/content.js"
       ],
@@ -57,5 +60,9 @@
       ],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "options_ui": {
+    "page": "src/settings.html",
+    "open_in_tab": true
+  }
 }

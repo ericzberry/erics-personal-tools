@@ -3,6 +3,7 @@
 (function (root) {
   const S = root.FocusMailSchedule || (typeof require === 'function' ? require('./schedule.js') : null);
   const U = root.FocusMailUrgent || (typeof require === 'function' ? require('./urgent.js') : null);
+  const F = root.FocusMailFocus || (typeof require === 'function' ? require('./focus.js') : null);
   // Not `data-focusmail-held`: copies from before 0.1.3 never stand down, so one left in a tab that
   // has been open since then keeps re-marking rows with that name from its own stale cutoff. The
   // stylesheet no longer hides that name, which makes those copies harmless.
@@ -75,6 +76,8 @@
   function start() {
     let settings = { ...S.DEFAULT_SETTINGS };
     let manualCutoff = 0;
+    let pause = null; // work hours live with the paused sites
+    let session = null;
     let lastCut = null;
     let queued = false;
     let observer = null;
@@ -96,9 +99,11 @@
       queued = false;
       if (superseded()) return stop();
       const doc = document;
-      const cut = S.cutoff(Date.now(), settings, manualCutoff);
-      doc.documentElement.dataset.focusmailHold = settings.enabled ? 'on' : 'off';
-      if (settings.enabled && isClosedView(location.hash)) {
+      // Outside work hours and focus sessions the cutoff is Infinity: nothing held, Gmail as usual.
+      const cut = F.mailCutoff(Date.now(), settings, manualCutoff, pause, session);
+      const holding = Number.isFinite(cut);
+      doc.documentElement.dataset.focusmailHold = holding ? 'on' : 'off';
+      if (holding && isClosedView(location.hash)) {
         location.replace(location.href.replace(/#.*$/, '#inbox'));
         return;
       }
@@ -118,7 +123,7 @@
       lastCut = cut;
 
       applyToRows(doc, cut, location.hash);
-      if (settings.enabled && doc.title !== stripCount(doc.title)) doc.title = stripCount(doc.title);
+      if (holding && doc.title !== stripCount(doc.title)) doc.title = stripCount(doc.title);
     };
     const schedule = () => {
       if (queued) return;
@@ -129,14 +134,21 @@
     chrome.storage.onChanged.addListener((changes) => {
       if (changes.settings) settings = { ...S.DEFAULT_SETTINGS, ...(changes.settings.newValue || {}) };
       if (changes.manualCutoff) manualCutoff = Number(changes.manualCutoff.newValue) || 0;
+      if (changes.pause) pause = changes.pause.newValue || null;
+      if (changes.focusSession) session = changes.focusSession.newValue || null;
       schedule();
     });
 
     // Start only once both stored values are in, so a switched-off profile is never held by the
     // defaults and a later Deliver now isn't mistaken for a delivery.
-    Promise.all([chrome.storage.sync.get('settings'), chrome.storage.local.get('manualCutoff')]).then(([sync, local]) => {
+    Promise.all([
+      chrome.storage.sync.get(['settings', 'pause']),
+      chrome.storage.local.get(['manualCutoff', 'focusSession']),
+    ]).then(([sync, local]) => {
       settings = { ...S.DEFAULT_SETTINGS, ...(sync.settings || {}) };
       manualCutoff = Number(local.manualCutoff) || 0;
+      pause = sync.pause || null;
+      session = local.focusSession || null;
       if (superseded()) return;
       // Gmail re-renders the list and retitles the tab constantly, and reuses a row for a thread that
       // gets a new message by rewriting its date's title. Re-apply inside the observer, which runs
@@ -150,7 +162,7 @@
         attributeFilter: ['title'],
       });
       addEventListener('hashchange', apply);
-      // Deliveries happen on the clock even when the page is idle.
+      // Deliveries, and work hours and sessions starting or ending, happen on the clock even when the page is idle.
       timer = setInterval(schedule, 20 * 1000);
       apply();
     });

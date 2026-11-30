@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clearing settings</title>
+  <link rel="icon" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <main>
+    <header>
+      <img src="../icons/icon-128.png" alt="" width="40" height="40">
+      <div>
+        <h1>Clearing</h1>
+        <p class="lede">Mail in batches and a pause before distractions, while you’re working.</p>
+      </div>
+    </header>
+
+    <section aria-labelledby="hours-heading">
+      <h2 id="hours-heading">Work hours</h2>
+      <p class="note">Mail is held and listed sites are paused in these hours, and during a focus session you start from the toolbar. Otherwise mail arrives as it comes.</p>
+      <div class="hours">
+        <ul id="hours" class="chips"></ul>
+        <ul id="days" class="chips days"></ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="sites-heading">
+      <div class="heading">
+        <h2 id="sites-heading">Paused sites</h2>
+        <input type="checkbox" role="switch" class="switch" id="pause-enabled" aria-label="Pause listed sites">
+      </div>
+      <p class="note" id="wait-note"></p>
+
+      <form id="add-form" class="add-form">
+        <label for="site-input" class="visually-hidden">Site to pause</label>
+        <input type="text" id="site-input" placeholder="Add a site, like youtube.com" autocomplete="off" spellcheck="false" inputmode="url">
+        <button type="submit" class="primary">Add</button>
+      </form>
+      <p id="site-error" class="error" role="alert" hidden></p>
+
+      <ul id="sites" class="sites"></ul>
+
+      <div id="suggest-wrap">
+        <h3>Often added</h3>
+        <ul id="suggest" class="chips"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="schedule.js"></script>
+  <script src="pause.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

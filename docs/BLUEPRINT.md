@@ -560,8 +560,10 @@ profile. `src/schedule.js` is the schedule maths; `src/content.js` + `content.cs
 hide inbox rows newer than the cutoff; `src/page.js` (MAIN world) silences Gmail's
 pop-ups; `src/background.js` posts one notification per delivery and redirects listed
 sites; `src/pause.js` is the pause rules, `src/pause.html` + `pause-page.js`,
-`pause-scene.js` and `pause-words.js` are the pause screen; `src/popup.*` and
-`popup-pause.js` are the toolbar popup. Tests:
+`pause-scene.js` and `pause-words.js` are the pause screen; `src/focus.js` decides
+when focus is on (work hours or a session started from the popup); `src/popup.*` is
+the toolbar popup and `src/settings.*` the settings page (work hours, site list);
+`tests/preview.html` opens either page with stand-in storage for design review. Tests:
 `node --test focus-mail/tests/*.test.js`. It shares no code with the sidebar and is
 not part of the sidebar/mobile release process. See [its README](../focus-mail/README.md).
 

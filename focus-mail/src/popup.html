@@ -15,8 +15,16 @@
   <section class="next" aria-live="polite">
     <p class="eyebrow" id="next-label"></p>
     <p class="when"><span id="next-time"></span><span id="next-period"></span><span id="next-in"></span></p>
+    <p class="next-note" id="next-note"></p>
     <div class="track" id="track" aria-hidden="true"><i></i></div>
-    <button type="button" id="deliver" class="primary">Deliver now</button>
+    <div class="hero-actions">
+      <button type="button" id="deliver" class="primary">Deliver now</button>
+      <button type="button" id="end-focus" class="ghost" hidden>End focus</button>
+    </div>
+    <div id="start-focus" class="focus-start" hidden>
+      <p class="focus-prompt">Start a focus session</p>
+      <div class="lengths" id="lengths"></div>
+    </div>
   </section>
 
   <section aria-labelledby="times-heading">
@@ -24,28 +32,17 @@
     <ul id="times" class="chips"></ul>
   </section>
 
-  <section aria-labelledby="sites-heading">
-    <div class="heading">
-      <h2 id="sites-heading">Paused sites</h2>
-      <input type="checkbox" role="switch" class="switch" id="pause-enabled" aria-label="Pause these sites during work hours">
-    </div>
-    <ul id="sites" class="chips"></ul>
-    <form id="site-form" hidden>
-      <label for="site-input">Site to pause</label>
-      <input type="text" id="site-input" autocomplete="off" spellcheck="false" inputmode="url">
-      <p id="site-error" role="alert" hidden>That isn’t a site address.</p>
-    </form>
-  </section>
-
-  <section aria-labelledby="hours-heading">
-    <h2 id="hours-heading">Work hours</h2>
-    <ul id="hours" class="chips"></ul>
-    <ul id="days" class="chips days"></ul>
-  </section>
+  <button type="button" id="open-settings" class="settings-row">
+    <span class="settings-text">
+      <span class="settings-title">Work hours &amp; paused sites</span>
+      <span class="settings-sub" id="settings-sub"></span>
+    </span>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
 
   <script src="schedule.js"></script>
   <script src="pause.js"></script>
+  <script src="focus.js"></script>
   <script src="popup.js"></script>
-  <script src="popup-pause.js"></script>
 </body>
 </html>

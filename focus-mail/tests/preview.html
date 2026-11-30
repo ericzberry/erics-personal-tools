@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Design preview: opens an extension page (popup, settings) outside Chrome's extension runtime,
+     with a stand-in for chrome.storage. Serve focus-mail/ and open
+     tests/preview.html?page=popup&state=session (state: hours | session | off). -->
+<meta charset="utf-8">
+<script>
+  (async () => {
+    const q = new URLSearchParams(location.search);
+    const page = q.get('page') || 'popup';
+    const state = q.get('state') || 'hours';
+    const now = Date.now();
+    const sync = { settings: { enabled: true, times: ['08:00', '11:00', '14:00', '17:00'] } };
+    const local = {};
+    // Hours that contain now, a session that does, or neither.
+    const hhmm = (t) => `${String(new Date(t).getHours()).padStart(2, '0')}:${String(new Date(t).getMinutes()).padStart(2, '0')}`;
+    if (state === 'hours') sync.pause = { start: hhmm(now - 3600e3), end: hhmm(now + 3600e3), days: [0, 1, 2, 3, 4, 5, 6] };
+    else sync.pause = { start: hhmm(now + 3 * 3600e3), end: hhmm(now + 4 * 3600e3), days: [1, 2, 3, 4, 5] };
+    if (state === 'session') local.focusSession = { start: now - 20 * 60e3, until: now + 40 * 60e3 };
+
+    // Written into the page itself: rewriting the document resets the window's own `chrome`.
+    const stub = `<script>(() => {
+      const data = ${JSON.stringify({ sync, local })};
+      const store = (d) => ({
+        get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in d).map((k) => [k, d[k]])),
+        set: async (v) => Object.assign(d, v),
+        remove: async (k) => { delete d[k]; },
+      });
+      window.chrome = {
+        storage: { sync: store(data.sync), local: store(data.local), onChanged: { addListener() {} } },
+        runtime: { getURL: () => 'data:,', openOptionsPage() {}, sendMessage: async () => {} },
+      };
+    })();<\/script>`;
+    const html = await (await fetch(`../src/${page}.html`, { cache: 'reload' })).text();
+    // Refresh the browser's cached copies, so the page runs the files as they are now.
+    const assets = [...html.matchAll(/(?:src|href)="([^":]+\.(?:js|css))"/g)].map((m) => m[1]);
+    await Promise.all(assets.map((a) => fetch(`../src/${a}`, { cache: 'reload' })));
+    document.open();
+    document.write(html.replace('<head>', `<head><base href="../src/">${stub}`));
+    document.close();
+  })();
+</script>

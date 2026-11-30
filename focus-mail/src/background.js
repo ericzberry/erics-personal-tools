@@ -35,7 +35,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     try {
       await chrome.scripting.insertCSS({ target, files: ['src/content.css'] });
       await chrome.scripting.executeScript({ target, files: ['src/urgent.js', 'src/page.js'], world: 'MAIN' });
-      await chrome.scripting.executeScript({ target, files: ['src/schedule.js', 'src/urgent.js', 'src/content.js'] });
+      await chrome.scripting.executeScript({ target, files: ['src/schedule.js', 'src/pause.js', 'src/focus.js', 'src/urgent.js', 'src/content.js'] });
     } catch {
       // A discarded or still-loading tab gets the manifest's scripts when it loads.
     }
@@ -45,7 +45,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 // ── Paused sites ────────────────────────────────────────────────────────────────────────────
 // During work hours a listed site opens to the pause screen. Waiting it out grants a short pass;
 // each pass taken since the last mail delivery makes the next wait longer.
-importScripts('schedule.js', 'pause.js');
+importScripts('schedule.js', 'pause.js', 'focus.js');
 const P = self.FocusMailPause;
 const S = self.FocusMailSchedule;
 const PAUSE_PAGE = chrome.runtime.getURL('src/pause.html');
@@ -53,20 +53,21 @@ const PAUSE_PAGE = chrome.runtime.getURL('src/pause.html');
 async function pauseState() {
   const [sync, local] = await Promise.all([
     chrome.storage.sync.get(['pause', 'settings']),
-    chrome.storage.local.get(['pausePasses', 'pauseCount']),
+    chrome.storage.local.get(['pausePasses', 'pauseCount', 'focusSession']),
   ]);
   return {
     pause: P.withDefaults(sync.pause),
     times: { ...S.DEFAULT_SETTINGS, ...(sync.settings || {}) }.times,
     passes: local.pausePasses || {},
     count: local.pauseCount,
+    session: local.focusSession || null,
   };
 }
 
 async function pauseIfListed(tabId, url) {
   if (!url || url.startsWith(PAUSE_PAGE)) return;
-  const { pause, passes } = await pauseState();
-  if (!P.shouldPause(url, Date.now(), pause, passes)) return;
+  const { pause, passes, session } = await pauseState();
+  if (!P.shouldPause(url, Date.now(), pause, passes, session)) return;
   chrome.tabs.update(tabId, { url: `${PAUSE_PAGE}#${encodeURIComponent(url)}` }).catch(() => {});
 }
 
@@ -88,17 +89,23 @@ async function sweepTabs() {
   for (const tab of await chrome.tabs.query({})) await pauseIfListed(tab.id, tab.url);
 }
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name.startsWith('pause-pass:')) sweepTabs();
+  if (alarm.name.startsWith('pause-pass:') || alarm.name === 'focus-start') sweepTabs();
+});
+
+// Starting a session (from the popup) pauses listed sites that are already open, now.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.focusSession && changes.focusSession.newValue) sweepTabs();
+  if (area === 'sync' && changes.pause) sweepTabs();
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.type !== 'pause-continue') return undefined;
   (async () => {
     const now = Date.now();
-    const { pause, times, passes, count } = await pauseState();
+    const { pause, times, passes, count, session } = await pauseState();
     const site = P.matchSite(msg.url, pause.sites);
     if (!site) return reply({ ok: true });
-    const start = P.intervalStart(now, times);
+    const start = self.FocusMailFocus.pauseStretch(now, times, pause, session);
     const until = now + P.PASS_MINUTES * 60 * 1000;
     const live = Object.fromEntries(Object.entries(passes).filter(([, t]) => t > now));
     await chrome.storage.local.set({

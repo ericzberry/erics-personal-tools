@@ -93,7 +93,7 @@ test('the manifest can see navigations and ships the pause page scripts', () => 
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../manifest.json'), 'utf8'));
   for (const perm of ['tabs', 'webNavigation', 'alarms', 'storage']) assert.ok(manifest.permissions.includes(perm), perm);
   const html = fs.readFileSync(path.join(__dirname, '../src/pause.html'), 'utf8');
-  for (const f of ['schedule.js', 'pause.js', 'pause-words.js', 'pause-scene.js', 'pause-page.js']) {
+  for (const f of ['schedule.js', 'pause.js', 'focus.js', 'pause-words.js', 'pause-scene.js', 'pause-page.js']) {
     assert.ok(html.includes(`src="${f}"`) && fs.existsSync(path.join(__dirname, '../src', f)), f);
   }
   // UI-16: the way through is hidden until it applies, never shown disabled.

@@ -18,12 +18,14 @@
   } catch { /* no target: the page still stands as a pause, with nowhere to continue to */ }
 
   const [sync, local] = ext
-    ? await Promise.all([ext.storage.sync.get(['pause', 'settings']), ext.storage.local.get(['pauseCount', 'pauseLast'])])
+    ? await Promise.all([ext.storage.sync.get(['pause', 'settings']), ext.storage.local.get(['pauseCount', 'pauseLast', 'focusSession'])])
     : [{}, {}];
   const pause = P.withDefaults(sync.pause);
   const times = { ...S.DEFAULT_SETTINGS, ...(sync.settings || {}) }.times;
   const now = Date.now();
-  const start = P.intervalStart(now, times);
+  const session = local.focusSession || null;
+  const inSession = globalThis.FocusMailFocus.state(now, pause, session).why === 'session';
+  const start = globalThis.FocusMailFocus.pauseStretch(now, times, pause, session);
   const count = num('count') ?? P.repeats(local.pauseCount, start);
   const waitTotal = num('wait') ?? P.waitSeconds(count);
   const site = target ? P.matchSite(target, pause.sites) || new URL(target).hostname.replace(/^www\./, '') : '';
@@ -55,8 +57,10 @@
   const ordinal = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'][count] || `${count + 1}th`;
   const next = S.nextScheduled(now, times);
   const hasTimes = S.normalizeTimes(times).length > 0;
-  $('foot').textContent = `${ordinal} pause ${hasTimes ? `since ${clock(start)}` : 'today'}`
-    + (count > 0 ? ` · the wait starts over ${next && hasTimes ? `at ${clock(next)}` : 'tomorrow'}` : '');
+  $('foot').textContent = inSession
+    ? `${ordinal} pause this focus session · it ends at ${clock(session.until)}`
+    : `${ordinal} pause ${hasTimes ? `since ${clock(start)}` : 'today'}`
+      + (count > 0 ? ` · the wait starts over ${next && hasTimes ? `at ${clock(next)}` : 'tomorrow'}` : '');
 
   // The wait counts only while this page is in view, so it cannot be sat out in another tab.
   let waited = 0;

@@ -20,7 +20,7 @@ function boot({ now, sync = {}, local = {} }) {
   const chrome = {
     runtime: { getURL: (p) => EXT + p, onMessage: on('message'), onInstalled: on('installed') },
     notifications: { onClicked: on('notificationClicked'), create() {}, clear() {} },
-    storage: { sync: store(sync), local: store(local), session: store({}) },
+    storage: { sync: store(sync), local: store(local), session: store({}), onChanged: on('storageChanged') },
     webNavigation: { onBeforeNavigate: on('beforeNavigate') },
     tabs: {
       onUpdated: on('tabUpdated'), onActivated: on('tabActivated'),
@@ -87,4 +87,27 @@ test('a count from before the last delivery does not carry over', async () => {
   const w = boot({ now, local: { pauseCount: { start: friday(11, 0), count: 4 } } });
   await new Promise((done) => w.listeners.message.forEach((fn) => fn({ type: 'pause-continue', url: 'https://x.com/' }, {}, done)));
   assert.deepEqual(plain(w.local.pauseCount), { start: friday(14, 0), count: 1 });
+});
+
+test('a focus session pauses listed sites outside work hours, and only while it runs', async () => {
+  const saturday = (h, m) => new Date(2026, 10, 21, h, m).getTime();
+  const session = { start: saturday(10, 0), until: saturday(11, 0) };
+
+  const during = boot({ now: saturday(10, 30), local: { focusSession: session } });
+  navigate(during, 'https://x.com/home');
+  await during.settle();
+  assert.equal(during.updates.length, 1);
+
+  const after = boot({ now: saturday(11, 5), local: { focusSession: session } });
+  navigate(after, 'https://x.com/home');
+  await after.settle();
+  assert.deepEqual(after.updates, []);
+});
+
+test('in a session the pause count starts over at the session start', async () => {
+  const now = new Date(2026, 10, 21, 10, 30).getTime();
+  const session = { start: new Date(2026, 10, 21, 10, 0).getTime(), until: now + 3600e3 };
+  const w = boot({ now, local: { focusSession: session, pauseCount: { start: 1, count: 5 } } });
+  await new Promise((done) => w.listeners.message.forEach((fn) => fn({ type: 'pause-continue', url: 'https://x.com/' }, {}, done)));
+  assert.deepEqual(plain(w.local.pauseCount), { start: session.start, count: 1 });
 });

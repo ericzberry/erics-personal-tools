@@ -67,10 +67,12 @@
     return start < end ? m >= start && m < end : m >= start || m < end;
   }
 
-  // The site to pause for this URL right now, or null: on, in work hours, listed, and no pass running.
-  function shouldPause(url, now, pause, passes) {
+  // The site to pause for this URL right now, or null: on, in work hours or a focus session, listed,
+  // and no pass running.
+  function shouldPause(url, now, pause, passes, session) {
     const p = withDefaults(pause);
-    if (!p.enabled || !inWorkHours(now, p)) return null;
+    const inSession = Boolean(session && Number(session.start) <= now && Number(session.until) > now);
+    if (!p.enabled || !(inWorkHours(now, p) || inSession)) return null;
     const site = matchSite(url, p.sites);
     if (!site) return null;
     return Number((passes || {})[site]) > now ? null : site;
