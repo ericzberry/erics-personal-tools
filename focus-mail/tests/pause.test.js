@@ -99,3 +99,8 @@ test('the manifest can see navigations and ships the pause page scripts', () => 
   // UI-16: the way through is hidden until it applies, never shown disabled.
   assert.doesNotMatch(html, /\bdisabled\b/);
 });
+
+test('only a tab group named for Claude is an agent\'s', () => {
+  for (const t of ['Claude', 'Claude (MCP)', 'claude', 'MCP', 'Claude in Chrome']) assert.ok(P.isAgentGroup(t), t);
+  for (const t of ['', undefined, 'Reading', 'Claudette', 'Work']) assert.ok(!P.isAgentGroup(t), String(t));
+});

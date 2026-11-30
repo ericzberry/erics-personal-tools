@@ -64,10 +64,22 @@ async function pauseState() {
   };
 }
 
+// A tab Claude is driving (see isAgentGroup). Asked only once a tab is about to be paused.
+async function drivenByClaude(tabId) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!(tab.groupId >= 0)) return false;
+    return P.isAgentGroup((await chrome.tabGroups.get(tab.groupId)).title);
+  } catch {
+    return false;
+  }
+}
+
 async function pauseIfListed(tabId, url) {
   if (!url || url.startsWith(PAUSE_PAGE)) return;
   const { pause, passes, session } = await pauseState();
   if (!P.shouldPause(url, Date.now(), pause, passes, session)) return;
+  if (await drivenByClaude(tabId)) return;
   chrome.tabs.update(tabId, { url: `${PAUSE_PAGE}#${encodeURIComponent(url)}` }).catch(() => {});
 }
 

@@ -78,6 +78,13 @@
     return Number((passes || {})[site]) > now ? null : site;
   }
 
+  // Claude in Chrome keeps the tabs it drives in a tab group of its own, named for it. A tab in
+  // that group is Claude working on the owner's behalf, not the owner drifting, so it is never
+  // paused. Any other group, and an ungrouped tab, is paused as usual.
+  function isAgentGroup(title) {
+    return /\b(claude|mcp)\b/i.test(String(title || ''));
+  }
+
   // Repeats are counted within one stretch between mail deliveries, and start again at the next
   // delivery. With no delivery times the stretch is the day.
   function intervalStart(now, times) {
@@ -97,7 +104,7 @@
 
   const api = {
     DEFAULT_PAUSE, BASE_WAIT, MAX_WAIT, PASS_MINUTES,
-    withDefaults, normalizeSite, normalizeSites, matchSite, inWorkHours, shouldPause, intervalStart, repeats, waitSeconds,
+    withDefaults, normalizeSite, normalizeSites, matchSite, inWorkHours, shouldPause, isAgentGroup, intervalStart, repeats, waitSeconds,
   };
   root.FocusMailPause = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

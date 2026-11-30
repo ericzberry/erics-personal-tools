@@ -47,6 +47,10 @@ breathing circle. Neither the sky nor the line is the one shown the time before.
   longer (to 3 minutes at most), across all listed sites. The count starts over at the
   next mail delivery time (at midnight if there are none), or with each new focus session.
 - When the 5 minutes end, the site's open tabs go back to the pause screen.
+- A tab Claude in Chrome is driving is never paused, so Claude can use LinkedIn (or any
+  listed site) for you during work hours. It is recognised by the tab group Claude keeps
+  its tabs in, whose name contains "Claude" or "MCP"; your own tabs outside that group
+  are paused as usual.
 
 The default list is x.com, twitter.com, linkedin.com, wsj.com, nytimes.com,
 bloomberg.com, ft.com, cnbc.com, reddit.com, facebook.com, instagram.com and

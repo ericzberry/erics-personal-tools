@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const SRC = path.join(__dirname, '../src');
 const EXT = 'chrome-extension://abc/';
 
-function boot({ now, sync = {}, local = {} }) {
+function boot({ now, sync = {}, local = {}, tab = {}, groups = {} }) {
   const listeners = {};
   const on = (name) => ({ addListener: (fn) => { (listeners[name] ||= []).push(fn); } });
   const store = (data) => ({
@@ -25,8 +25,9 @@ function boot({ now, sync = {}, local = {} }) {
     tabs: {
       onUpdated: on('tabUpdated'), onActivated: on('tabActivated'),
       update: (tabId, props) => { updates.push({ tabId, ...props }); return Promise.resolve({}); },
-      get: async () => ({}), query: async () => [],
+      get: async () => tab, query: async () => [],
     },
+    tabGroups: { get: async (id) => { if (!(id in groups)) throw new Error('No group'); return groups[id]; } },
     alarms: { onAlarm: on('alarm'), create: (name, info) => alarms.push({ name, ...info }) },
     scripting: {},
   };
@@ -110,4 +111,14 @@ test('in a session the pause count starts over at the session start', async () =
   const w = boot({ now, local: { focusSession: session, pauseCount: { start: 1, count: 5 } } });
   await new Promise((done) => w.listeners.message.forEach((fn) => fn({ type: 'pause-continue', url: 'https://x.com/' }, {}, done)));
   assert.deepEqual(plain(w.local.pauseCount), { start: session.start, count: 1 });
+});
+
+test('a tab in Claude\'s tab group is never paused; any other group is', async () => {
+  const groups = { 4: { title: 'Claude (MCP)' }, 5: { title: 'Reading' }, 6: { title: '' } };
+  for (const [groupId, paused] of [[4, false], [5, true], [6, true], [-1, true], [99, true]]) {
+    const w = boot({ now: friday(10, 0), tab: { groupId }, groups });
+    navigate(w, 'https://www.linkedin.com/feed/');
+    await w.settle();
+    assert.equal(w.updates.length, paused ? 1 : 0, `group ${groupId}`);
+  }
 });
