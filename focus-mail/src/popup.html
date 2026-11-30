@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Focus Mail</title>
+  <title>Clearing</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header>
     <img src="../icons/icon-128.png" alt="" width="26" height="26">
-    <h1>Focus Mail</h1>
+    <h1>Clearing</h1>
     <input type="checkbox" role="switch" class="switch" id="enabled" aria-label="Hold new mail">
   </header>
 
@@ -24,7 +24,28 @@
     <ul id="times" class="chips"></ul>
   </section>
 
+  <section aria-labelledby="sites-heading">
+    <div class="heading">
+      <h2 id="sites-heading">Paused sites</h2>
+      <input type="checkbox" role="switch" class="switch" id="pause-enabled" aria-label="Pause these sites during work hours">
+    </div>
+    <ul id="sites" class="chips"></ul>
+    <form id="site-form" hidden>
+      <label for="site-input">Site to pause</label>
+      <input type="text" id="site-input" autocomplete="off" spellcheck="false" inputmode="url">
+      <p id="site-error" role="alert" hidden>That isn’t a site address.</p>
+    </form>
+  </section>
+
+  <section aria-labelledby="hours-heading">
+    <h2 id="hours-heading">Work hours</h2>
+    <ul id="hours" class="chips"></ul>
+    <ul id="days" class="chips days"></ul>
+  </section>
+
   <script src="schedule.js"></script>
+  <script src="pause.js"></script>
   <script src="popup.js"></script>
+  <script src="popup-pause.js"></script>
 </body>
 </html>

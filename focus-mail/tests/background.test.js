@@ -1,0 +1,90 @@
+// Runs the background worker against a stand-in for Chrome's extension API.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const SRC = path.join(__dirname, '../src');
+const EXT = 'chrome-extension://abc/';
+
+function boot({ now, sync = {}, local = {} }) {
+  const listeners = {};
+  const on = (name) => ({ addListener: (fn) => { (listeners[name] ||= []).push(fn); } });
+  const store = (data) => ({
+    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in data).map((k) => [k, data[k]])),
+    set: async (values) => { Object.assign(data, values); },
+  });
+  const updates = [];
+  const alarms = [];
+  const chrome = {
+    runtime: { getURL: (p) => EXT + p, onMessage: on('message'), onInstalled: on('installed') },
+    notifications: { onClicked: on('notificationClicked'), create() {}, clear() {} },
+    storage: { sync: store(sync), local: store(local), session: store({}) },
+    webNavigation: { onBeforeNavigate: on('beforeNavigate') },
+    tabs: {
+      onUpdated: on('tabUpdated'), onActivated: on('tabActivated'),
+      update: (tabId, props) => { updates.push({ tabId, ...props }); return Promise.resolve({}); },
+      get: async () => ({}), query: async () => [],
+    },
+    alarms: { onAlarm: on('alarm'), create: (name, info) => alarms.push({ name, ...info }) },
+    scripting: {},
+  };
+  class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  }
+  const context = vm.createContext({ chrome, Date: FixedDate, console, URL, Promise, setTimeout });
+  context.self = context;
+  context.globalThis = context;
+  context.importScripts = (...files) => files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8'), context));
+  vm.runInContext(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8'), context);
+  return { listeners, updates, alarms, local, settle: () => new Promise((r) => setTimeout(r, 20)) };
+}
+
+// Objects made inside the worker's context belong to another realm; compare their plain copies.
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const friday = (h, m) => new Date(2026, 10, 20, h, m).getTime();
+const navigate = (w, url, extra = {}) => w.listeners.beforeNavigate[0]({ frameId: 0, tabId: 7, url, ...extra });
+
+test('a listed site opens to the pause screen during work hours', async () => {
+  const w = boot({ now: friday(10, 0) });
+  navigate(w, 'https://www.linkedin.com/feed/');
+  await w.settle();
+  assert.deepEqual(w.updates, [{ tabId: 7, url: `${EXT}src/pause.html#${encodeURIComponent('https://www.linkedin.com/feed/')}` }]);
+});
+
+test('other sites, frames, prerenders, evenings and the pause page itself are left alone', async () => {
+  const w = boot({ now: friday(10, 0) });
+  navigate(w, 'https://docs.google.com/document/d/1');
+  navigate(w, 'https://x.com/home', { frameId: 3 });
+  navigate(w, 'https://x.com/home', { documentLifecycle: 'prerender' });
+  navigate(w, `${EXT}src/pause.html#https%3A%2F%2Fx.com%2F`);
+  await w.settle();
+  assert.deepEqual(w.updates, []);
+
+  const evening = boot({ now: friday(19, 0) });
+  navigate(evening, 'https://x.com/home');
+  await evening.settle();
+  assert.deepEqual(evening.updates, []);
+});
+
+test('continuing grants a five-minute pass and counts one repeat for this stretch', async () => {
+  const now = friday(12, 30);
+  const w = boot({ now, local: { pauseCount: { start: friday(11, 0), count: 1 }, pausePasses: { 'wsj.com': now - 5 } } });
+  await new Promise((done) => w.listeners.message.forEach((fn) => fn({ type: 'pause-continue', url: 'https://x.com/home' }, {}, done)));
+  assert.deepEqual(plain(w.local.pausePasses), { 'x.com': now + 5 * 60 * 1000 });
+  assert.deepEqual(plain(w.local.pauseCount), { start: friday(11, 0), count: 2 });
+  assert.equal(w.alarms[0].name, 'pause-pass:x.com');
+
+  navigate(w, 'https://x.com/notifications');
+  await w.settle();
+  assert.deepEqual(w.updates, [], 'the pass lets the site through');
+});
+
+test('a count from before the last delivery does not carry over', async () => {
+  const now = friday(14, 5);
+  const w = boot({ now, local: { pauseCount: { start: friday(11, 0), count: 4 } } });
+  await new Promise((done) => w.listeners.message.forEach((fn) => fn({ type: 'pause-continue', url: 'https://x.com/' }, {}, done)));
+  assert.deepEqual(plain(w.local.pauseCount), { start: friday(14, 0), count: 1 });
+});

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clearing</title>
+  <link rel="icon" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="pause.css">
+</head>
+<body>
+  <div id="scene"></div>
+  <div class="veil" aria-hidden="true"></div>
+
+  <main>
+    <p class="eyebrow">A pause before <span id="site"></span></p>
+
+    <figure id="words">
+      <div id="breath" hidden aria-hidden="true"><i></i></div>
+      <blockquote id="text"></blockquote>
+      <figcaption id="by"></figcaption>
+    </figure>
+
+    <div class="actions">
+      <button type="button" id="back" class="primary">Back to work</button>
+      <p id="wait" role="timer" aria-live="off">
+        <span id="wait-label"></span>
+        <span class="line" aria-hidden="true"><i id="wait-line"></i></span>
+      </p>
+      <button type="button" id="go" class="quiet" hidden></button>
+    </div>
+  </main>
+
+  <footer id="foot"></footer>
+
+  <script src="schedule.js"></script>
+  <script src="pause.js"></script>
+  <script src="pause-words.js"></script>
+  <script src="pause-scene.js"></script>
+  <script src="pause-page.js"></script>
+</body>
+</html>

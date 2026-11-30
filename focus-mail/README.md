@@ -1,7 +1,16 @@
-# Focus Mail
+# Clearing
 
-A Chrome extension that holds new Gmail back and delivers it in batches, like an
-inbox pause. Between deliveries the inbox looks exactly as it did at the last
+A Chrome extension for fewer interruptions. It does two things:
+
+- **Holds new Gmail** and delivers it in batches at the times you choose.
+- **Puts a pause in front of distracting sites** during work hours.
+
+The folder is still called `focus-mail` (the extension was first named Focus Mail), so
+the path Chrome loads it from has not changed.
+
+## Mail delivery
+
+Between deliveries the inbox looks exactly as it did at the last
 delivery: new mail doesn't appear, the unread counts in the tab title, the left
 menu and the red badge on the Mail icon are gone, and Gmail's desktop pop-ups are
 silenced. At each delivery time the held mail appears all at once, with one
@@ -16,6 +25,27 @@ setting for this.
 
 Searching, Sent, Drafts, labels and open threads are never filtered. To reply to a
 particular email, search for it and answer it as usual.
+
+## Paused sites
+
+During work hours (8:00–18:00, Monday to Friday by default) a listed site opens to a
+pause screen instead of the site. The screen is a landscape drawn fresh each time, in
+one of six skies, with a line to read: a quotation, a question, a short note, or a
+breathing circle. Neither the sky nor the line is the one shown the time before.
+
+- **Back to work** closes the tab (the last tab in a window becomes a new tab).
+- After a wait, **Continue to the site for 5 minutes** appears. The wait counts only
+  while the pause screen is in view, and the sun or moon climbs as it runs down.
+- The first wait is 20 seconds. Each time you continue, the next wait is 20 seconds
+  longer (to 3 minutes at most), across all listed sites. The count starts over at the
+  next mail delivery time, or at midnight if there are no delivery times.
+- When the 5 minutes end, the site's open tabs go back to the pause screen.
+
+The default list is x.com, twitter.com, linkedin.com, wsj.com, nytimes.com,
+bloomberg.com, ft.com, cnbc.com, reddit.com, facebook.com, instagram.com and
+news.ycombinator.com. A site covers its subdomains. The list, the hours and the days
+are edited in the popup and saved per profile; the defaults in `src/pause.js` are what
+every profile starts from.
 
 It is separate from Eric's Sidebar so it can run in any Chrome profile without the
 sidebar.
@@ -41,6 +71,9 @@ moment, then holds again), and the delivery times as
 chips: click one to change it, × to remove it, + to add one.
 Defaults are 8:00, 11:00, 14:00 and 17:00 every day. Settings are per profile.
 
+Below that are the paused sites (a switch, and chips to remove or add a site) and the
+work hours: a start and end time, and the days of the week.
+
 ## How it works
 
 - `src/content.js` reads each inbox row's arrival time from Gmail's date cell
@@ -65,12 +98,25 @@ Defaults are 8:00, 11:00, 14:00 and 17:00 every day. Settings are per profile.
   row's sender, subject and snippet, or a pop-up's text. It loads in both the content
   script and Gmail's own page. A Gmail tab open since before 0.1.6 lets the rows
   through at once but needs one reload before the pop-ups come through.
-- `icons/icon.svg` is the icon's source; the PNGs beside it are rendered from it.
+- `src/pause.js` decides which URL is paused, when, and for how long. `src/background.js`
+  watches navigations (`webNavigation`, plus tab address changes and tab switches for
+  pages that were already open) and sends a listed site to `src/pause.html` with the
+  address it was heading for after the `#`. Continuing stores a pass for that site and
+  one repeat for the current stretch, and sets an alarm that re-pauses its tabs.
+- `src/pause-page.js` runs the pause screen; `src/pause-scene.js` draws the landscape
+  from a random seed; `src/pause-words.js` holds the lines. Quotations are from
+  public-domain works. Opened outside the extension, the page takes
+  `?palette=&word=&count=&wait=&seed=` so one look can be reviewed.
+- `src/popup-pause.js` is the popup's site list and work hours.
+- `icons/icon.svg` is the icon's source; the PNGs beside it are rendered from it
+  (headless Chrome screenshots of the SVG at 16, 32, 48 and 128 pixels).
 - `src/schedule.js` holds the schedule maths and is shared by the content script,
   popup and tests.
 
 ## Limits
 
+- A pause is per profile: the repeat count and passes are not shared between Chrome
+  profiles, and other browsers and the phone are not paused at all.
 - It only affects Gmail in Chrome. The Gmail phone app, Apple Mail and other clients
   still show mail as it arrives.
 - A delivery notification needs a Gmail tab open in that profile at delivery time.

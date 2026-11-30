@@ -248,6 +248,40 @@ button:focus-visible, .switch:focus-visible { outline: 2px solid var(--accent); 
 .add svg { width: 11px; height: 11px; }
 .add:hover { color: var(--accent); background: var(--accent-soft); box-shadow: none; }
 
+/* Paused sites and work hours. */
+.heading { display: flex; align-items: center; justify-content: space-between; margin: 16px 2px 8px; }
+.heading h2 { margin: 0; }
+.chip .label { padding: 0 2px 0 12px; }
+.chip.plain .time { padding-right: 12px; border-radius: 15px; }
+.chips .to { align-self: center; color: var(--muted); padding: 0 2px; }
+.days { margin-top: 8px; gap: 5px; }
+.day {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.day[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+#site-form { margin-top: 8px; }
+#site-form label { display: block; margin: 0 2px 4px; font-size: 12px; color: var(--muted); }
+#site-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#site-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#site-error { margin: 4px 2px 0; font-size: 12px; color: #c8372d; }
+.paused-off #sites, .paused-off #hours, .paused-off #days { opacity: 0.5; }
+
 /* One quiet entrance, once the saved settings are in. */
 .next, .chips { opacity: 0; transform: translateY(4px); }
 .ready .next, .ready .chips { opacity: 1; transform: none; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }

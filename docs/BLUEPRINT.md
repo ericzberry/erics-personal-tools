@@ -552,12 +552,16 @@ layouts are per-machine and stay in `~/.hammerspoon/layouts/`, outside the repo.
 
 ## focus-mail/
 
-A separate, standalone Chrome extension (Manifest V3, no build step, no backend)
-that holds new Gmail back and releases it at scheduled delivery times. Loaded
-unpacked from this folder in each Chrome profile. `src/schedule.js` is the schedule
-maths; `src/content.js` + `content.css` hide inbox rows newer than the cutoff;
-`src/page.js` (MAIN world) silences Gmail's pop-ups; `src/background.js` posts one
-notification per delivery; `src/popup.*` is the toolbar popup. Tests:
+Clearing (first named Focus Mail; the folder kept the name): a separate, standalone
+Chrome extension (Manifest V3, no build step, no backend) that holds new Gmail back
+and releases it at scheduled delivery times, and puts a pause screen in front of
+listed sites during work hours. Loaded unpacked from this folder in each Chrome
+profile. `src/schedule.js` is the schedule maths; `src/content.js` + `content.css`
+hide inbox rows newer than the cutoff; `src/page.js` (MAIN world) silences Gmail's
+pop-ups; `src/background.js` posts one notification per delivery and redirects listed
+sites; `src/pause.js` is the pause rules, `src/pause.html` + `pause-page.js`,
+`pause-scene.js` and `pause-words.js` are the pause screen; `src/popup.*` and
+`popup-pause.js` are the toolbar popup. Tests:
 `node --test focus-mail/tests/*.test.js`. It shares no code with the sidebar and is
 not part of the sidebar/mobile release process. See [its README](../focus-mail/README.md).
 

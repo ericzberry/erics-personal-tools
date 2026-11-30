@@ -41,3 +41,72 @@ chrome.runtime.onInstalled.addListener(async () => {
     }
   }
 });
+
+// ── Paused sites ────────────────────────────────────────────────────────────────────────────
+// During work hours a listed site opens to the pause screen. Waiting it out grants a short pass;
+// each pass taken since the last mail delivery makes the next wait longer.
+importScripts('schedule.js', 'pause.js');
+const P = self.FocusMailPause;
+const S = self.FocusMailSchedule;
+const PAUSE_PAGE = chrome.runtime.getURL('src/pause.html');
+
+async function pauseState() {
+  const [sync, local] = await Promise.all([
+    chrome.storage.sync.get(['pause', 'settings']),
+    chrome.storage.local.get(['pausePasses', 'pauseCount']),
+  ]);
+  return {
+    pause: P.withDefaults(sync.pause),
+    times: { ...S.DEFAULT_SETTINGS, ...(sync.settings || {}) }.times,
+    passes: local.pausePasses || {},
+    count: local.pauseCount,
+  };
+}
+
+async function pauseIfListed(tabId, url) {
+  if (!url || url.startsWith(PAUSE_PAGE)) return;
+  const { pause, passes } = await pauseState();
+  if (!P.shouldPause(url, Date.now(), pause, passes)) return;
+  chrome.tabs.update(tabId, { url: `${PAUSE_PAGE}#${encodeURIComponent(url)}` }).catch(() => {});
+}
+
+// Before the request leaves. A prerender is Chrome guessing at what is being typed, not a visit:
+// leave it, and catch the real one when the tab's address changes.
+chrome.webNavigation.onBeforeNavigate.addListener((d) => {
+  if (d.frameId !== 0 || d.documentLifecycle === 'prerender') return;
+  pauseIfListed(d.tabId, d.url);
+});
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.url) pauseIfListed(tabId, change.url);
+});
+// A listed site left open from before work hours, or from before its pass ran out.
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  chrome.tabs.get(tabId).then((tab) => pauseIfListed(tabId, tab.url)).catch(() => {});
+});
+
+async function sweepTabs() {
+  for (const tab of await chrome.tabs.query({})) await pauseIfListed(tab.id, tab.url);
+}
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name.startsWith('pause-pass:')) sweepTabs();
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== 'pause-continue') return undefined;
+  (async () => {
+    const now = Date.now();
+    const { pause, times, passes, count } = await pauseState();
+    const site = P.matchSite(msg.url, pause.sites);
+    if (!site) return reply({ ok: true });
+    const start = P.intervalStart(now, times);
+    const until = now + P.PASS_MINUTES * 60 * 1000;
+    const live = Object.fromEntries(Object.entries(passes).filter(([, t]) => t > now));
+    await chrome.storage.local.set({
+      pausePasses: { ...live, [site]: until },
+      pauseCount: { start, count: P.repeats(count, start) + 1 },
+    });
+    chrome.alarms.create(`pause-pass:${site}`, { when: until + 1000 });
+    return reply({ ok: true });
+  })();
+  return true; // reply is sent after the awaits
+});
