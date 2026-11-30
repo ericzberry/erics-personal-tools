@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const SRC = path.join(__dirname, '../src');
 const EXT = 'chrome-extension://abc/';
 
-function boot({ now, sync = {}, local = {}, tab = {}, groups = {} }) {
+function boot({ now, sync = {}, local = {}, tab = {}, groups = {}, groupTabs = {} }) {
   const listeners = {};
   const on = (name) => ({ addListener: (fn) => { (listeners[name] ||= []).push(fn); } });
   const store = (data) => ({
@@ -25,9 +25,9 @@ function boot({ now, sync = {}, local = {}, tab = {}, groups = {} }) {
     tabs: {
       onUpdated: on('tabUpdated'), onActivated: on('tabActivated'),
       update: (tabId, props) => { updates.push({ tabId, ...props }); return Promise.resolve({}); },
-      get: async () => tab, query: async () => [],
+      get: async () => tab, query: async (q) => (q && 'groupId' in q ? (groupTabs[q.groupId] || []) : []),
     },
-    tabGroups: { get: async (id) => { if (!(id in groups)) throw new Error('No group'); return groups[id]; } },
+    tabGroups: { onUpdated: on('groupUpdated'), get: async (id) => { if (!(id in groups)) throw new Error('No group'); return groups[id]; } },
     alarms: { onAlarm: on('alarm'), create: (name, info) => alarms.push({ name, ...info }) },
     scripting: {},
   };
@@ -114,11 +114,24 @@ test('in a session the pause count starts over at the session start', async () =
 });
 
 test('a tab in Claude\'s tab group is never paused; any other group is', async () => {
-  const groups = { 4: { title: 'Claude (MCP)' }, 5: { title: 'Reading' }, 6: { title: '' } };
-  for (const [groupId, paused] of [[4, false], [5, true], [6, true], [-1, true], [99, true]]) {
+  const groups = { 4: { title: 'Claude (MCP)' }, 5: { title: 'Reading' }, 6: { title: '' }, 7: { title: '🔎 Averin publishing' }, 8: { title: '✅ Extension icon and popup' } };
+  for (const [groupId, paused] of [[4, false], [7, false], [8, false], [5, true], [6, true], [-1, true], [99, true]]) {
     const w = boot({ now: friday(10, 0), tab: { groupId }, groups });
     navigate(w, 'https://www.linkedin.com/feed/');
     await w.settle();
     assert.equal(w.updates.length, paused ? 1 : 0, `group ${groupId}`);
   }
+});
+
+test('a tab paused before Claude titled its group goes on to its site once the title arrives', async () => {
+  const target = 'https://www.linkedin.com/in/someone/';
+  const paused = { id: 11, url: `${EXT}src/pause.html#${encodeURIComponent(target)}` };
+  const other = { id: 12, url: 'https://docs.google.com/' };
+  const w = boot({ now: friday(10, 0), groupTabs: { 3: [paused, other] } });
+  w.listeners.groupUpdated[0]({ id: 3, title: 'Reading' });
+  await w.settle();
+  assert.deepEqual(w.updates, []);
+  w.listeners.groupUpdated[0]({ id: 3, title: '🔎 Look up a contact' });
+  await w.settle();
+  assert.deepEqual(plain(w.updates), [{ tabId: 11, url: target }]);
 });

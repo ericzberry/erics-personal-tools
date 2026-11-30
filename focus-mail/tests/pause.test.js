@@ -100,7 +100,9 @@ test('the manifest can see navigations and ships the pause page scripts', () => 
   assert.doesNotMatch(html, /\bdisabled\b/);
 });
 
-test('only a tab group named for Claude is an agent\'s', () => {
-  for (const t of ['Claude', 'Claude (MCP)', 'claude', 'MCP', 'Claude in Chrome']) assert.ok(P.isAgentGroup(t), t);
-  for (const t of ['', undefined, 'Reading', 'Claudette', 'Work']) assert.ok(!P.isAgentGroup(t), String(t));
+test('only a tab group Claude titled is an agent\'s', () => {
+  for (const t of ['Claude', 'Claude (MCP)', 'claude', 'MCP', '✅ Extension icon and popup', '🔎 Averin publishing', '⏳ Draft a post']) {
+    assert.ok(P.isAgentGroup(t), t);
+  }
+  for (const t of ['', undefined, 'Reading', 'Claudette', 'Work', 'Q4 ✅ done', '2026 plans']) assert.ok(!P.isAgentGroup(t), String(t));
 });

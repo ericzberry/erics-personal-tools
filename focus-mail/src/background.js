@@ -83,6 +83,22 @@ async function pauseIfListed(tabId, url) {
   chrome.tabs.update(tabId, { url: `${PAUSE_PAGE}#${encodeURIComponent(url)}` }).catch(() => {});
 }
 
+// Claude can title its group a moment after opening a tab in it. Once the group reads as Claude's,
+// any of its tabs already sent to the pause screen goes on to the site it was headed for.
+async function releaseAgentGroup(group) {
+  if (!P.isAgentGroup(group.title)) return;
+  for (const tab of await chrome.tabs.query({ groupId: group.id })) {
+    if (!tab.url || !tab.url.startsWith(PAUSE_PAGE)) continue;
+    try {
+      const target = new URL(decodeURIComponent(new URL(tab.url).hash.slice(1)));
+      if (target.protocol === 'https:' || target.protocol === 'http:') chrome.tabs.update(tab.id, { url: target.href }).catch(() => {});
+    } catch {
+      // No target to go on to; the pause screen stays.
+    }
+  }
+}
+chrome.tabGroups.onUpdated.addListener((group) => { releaseAgentGroup(group).catch(() => {}); });
+
 // Before the request leaves. A prerender is Chrome guessing at what is being typed, not a visit:
 // leave it, and catch the real one when the tab's address changes.
 chrome.webNavigation.onBeforeNavigate.addListener((d) => {

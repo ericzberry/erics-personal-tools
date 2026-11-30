@@ -78,11 +78,14 @@
     return Number((passes || {})[site]) > now ? null : site;
   }
 
-  // Claude in Chrome keeps the tabs it drives in a tab group of its own, named for it. A tab in
-  // that group is Claude working on the owner's behalf, not the owner drifting, so it is never
-  // paused. Any other group, and an ungrouped tab, is paused as usual.
+  // Claude in Chrome keeps the tabs it drives in a tab group of its own, titled with a status mark
+  // and the task: "🔎 Averin publishing" while it works, "✅ Averin publishing" when done. A tab in
+  // such a group is Claude working on the owner's behalf, not the owner drifting, so it is never
+  // paused. A group the owner named "Claude" counts too. Any other group, or none, is paused.
+  const STATUS_MARK = /^\s*\p{Extended_Pictographic}/u;
   function isAgentGroup(title) {
-    return /\b(claude|mcp)\b/i.test(String(title || ''));
+    const t = String(title || '');
+    return STATUS_MARK.test(t) || /\b(claude|mcp)\b/i.test(t);
   }
 
   // Repeats are counted within one stretch between mail deliveries, and start again at the next
