@@ -75,6 +75,31 @@ Open Gmail tabs pick it up straight away; there's no need to reload them.
 Both profiles load the same folder, so after a code change click **Reload** on the
 extension in each profile.
 
+## Sync between profiles
+
+Delivery times, work hours, paused sites, a running focus session and the pause count
+are kept the same in every Chrome profile through the owner's Worker at
+tools.ezberry.net (`/v1/clearing`, stored encrypted in D1 like every other record).
+Start a session in the work profile and the personal one is in it within a minute;
+opening the popup asks for the latest straight away. A Deliver now and a five-minute
+pass stay in the profile they were made in.
+
+Each record is reconciled on its own: the later change wins, except the pause count,
+where the larger count in the current stretch wins so two browsers add up. A profile
+connecting for the first time takes what the Worker already has; if the Worker has
+nothing yet, the profile sends its own.
+
+Setup is one file, `focus-mail/sync.local.json`, ignored by Git:
+
+```json
+{ "url": "https://tools.ezberry.net", "token": "<CLEARING_TOKEN>" }
+```
+
+The token is the Worker's `CLEARING_TOKEN` secret, which opens Clearing's records and
+nothing else, so the extension never holds the owner's full API token. Both profiles
+load this folder, so both read the same file. Without it, Clearing works as before
+and the settings page's Sync section says it isn't set up.
+
 ## Using it
 
 The toolbar button shows an on/off switch, the next delivery time with a bar for how
@@ -135,8 +160,8 @@ off the clock (mail arrives as it comes, and buttons to start a 30-minute, 1-hou
 
 ## Limits
 
-- A pause is per profile: the repeat count and passes are not shared between Chrome
-  profiles, and other browsers and the phone are not paused at all.
+- A five-minute pass is per profile, and other browsers and the phone are not paused
+  at all. A change reaches the other profile within a minute, not instantly.
 - It only affects Gmail in Chrome. The Gmail phone app, Apple Mail and other clients
   still show mail as it arrives.
 - A delivery notification needs a Gmail tab open in that profile at delivery time.

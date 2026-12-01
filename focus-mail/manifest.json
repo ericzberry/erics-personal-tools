@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clearing",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Holds new Gmail for delivery in batches and puts a pause in front of distracting sites \u2014 during work hours, or in a focus session you start.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -20,7 +20,8 @@
     "favicon"
   ],
   "host_permissions": [
-    "https://mail.google.com/*"
+    "https://mail.google.com/*",
+    "https://tools.ezberry.net/*"
   ],
   "background": {
     "service_worker": "src/background.js"

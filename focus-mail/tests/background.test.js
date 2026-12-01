@@ -8,12 +8,13 @@ const vm = require('node:vm');
 const SRC = path.join(__dirname, '../src');
 const EXT = 'chrome-extension://abc/';
 
-function boot({ now, sync = {}, local = {}, tab = {}, groups = {}, groupTabs = {} }) {
+function boot({ now, sync = {}, local = {}, tab = {}, groups = {}, groupTabs = {}, fetch }) {
   const listeners = {};
   const on = (name) => ({ addListener: (fn) => { (listeners[name] ||= []).push(fn); } });
   const store = (data) => ({
     get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in data).map((k) => [k, data[k]])),
     set: async (values) => { Object.assign(data, values); },
+    remove: async (key) => { delete data[key]; },
   });
   const updates = [];
   const alarms = [];
@@ -28,19 +29,19 @@ function boot({ now, sync = {}, local = {}, tab = {}, groups = {}, groupTabs = {
       get: async () => tab, query: async (q) => (q && 'groupId' in q ? (groupTabs[q.groupId] || []) : []),
     },
     tabGroups: { onUpdated: on('groupUpdated'), get: async (id) => { if (!(id in groups)) throw new Error('No group'); return groups[id]; } },
-    alarms: { onAlarm: on('alarm'), create: (name, info) => alarms.push({ name, ...info }) },
+    alarms: { onAlarm: on('alarm'), get: async () => null, create: (name, info) => alarms.push({ name, ...info }) },
     scripting: {},
   };
   class FixedDate extends Date {
     constructor(...args) { super(...(args.length ? args : [now])); }
     static now() { return now; }
   }
-  const context = vm.createContext({ chrome, Date: FixedDate, console, URL, Promise, setTimeout });
+  const context = vm.createContext({ chrome, Date: FixedDate, console, URL, Promise, setTimeout, fetch, AbortSignal, JSON });
   context.self = context;
   context.globalThis = context;
   context.importScripts = (...files) => files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8'), context));
   vm.runInContext(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8'), context);
-  return { listeners, updates, alarms, local, settle: () => new Promise((r) => setTimeout(r, 20)) };
+  return { listeners, updates, alarms, local, sync, settle: () => new Promise((r) => setTimeout(r, 20)) };
 }
 
 // Objects made inside the worker's context belong to another realm; compare their plain copies.
@@ -76,7 +77,7 @@ test('continuing grants a five-minute pass and counts one repeat for this stretc
   await new Promise((done) => w.listeners.message.forEach((fn) => fn({ type: 'pause-continue', url: 'https://x.com/home' }, {}, done)));
   assert.deepEqual(plain(w.local.pausePasses), { 'x.com': now + 5 * 60 * 1000 });
   assert.deepEqual(plain(w.local.pauseCount), { start: friday(11, 0), count: 2 });
-  assert.equal(w.alarms[0].name, 'pause-pass:x.com');
+  assert.ok(w.alarms.some((a) => a.name === 'pause-pass:x.com'));
 
   navigate(w, 'https://x.com/notifications');
   await w.settle();
@@ -134,4 +135,54 @@ test('a tab paused before Claude titled its group goes on to its site once the t
   w.listeners.groupUpdated[0]({ id: 3, title: '🔎 Look up a contact' });
   await w.settle();
   assert.deepEqual(plain(w.updates), [{ tabId: 11, url: target }]);
+});
+
+// A stand-in for the owner's Worker: the snapshot, revisioned writes, and the config file.
+function fakeWorker(records = {}) {
+  const writes = [];
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });
+  const fetch = async (url, init = {}) => {
+    if (url === `${EXT}sync.local.json`) return reply(200, { url: 'https://tools.example.net', token: 't'.repeat(40) });
+    const u = new URL(url);
+    assert.equal(init.headers.Authorization, `Bearer ${'t'.repeat(40)}`);
+    if (u.pathname === '/v1/clearing/snapshot') return reply(200, { records: Object.values(records) });
+    const id = u.pathname.split('/').pop();
+    const body = JSON.parse(init.body);
+    if ((records[id] ? records[id].revision : null) !== body.revision) return reply(409, {});
+    writes.push({ id, ...body });
+    records[id] = { id, kind: body.kind, data: body.data, changedAt: body.changedAt, revision: `r${writes.length}` };
+    return reply(200, { record: records[id] });
+  };
+  return { fetch, records, writes };
+}
+
+test('sync takes another profile’s session and settings, and sends a session ended here', async () => {
+  const now = friday(10, 0);
+  const cloud = fakeWorker({
+    'c1ea0000-0000-4000-8000-000000000003': { id: 'c1ea0000-0000-4000-8000-000000000003', kind: 'session', data: { start: now, until: now + 3600e3 }, changedAt: now, revision: 'a' },
+    'c1ea0000-0000-4000-8000-000000000002': { id: 'c1ea0000-0000-4000-8000-000000000002', kind: 'pause', data: { sites: ['x.com'] }, changedAt: now, revision: 'b' },
+  });
+  const w = boot({ now, sync: { settings: { enabled: true, times: ['09:00'] } }, fetch: cloud.fetch });
+  await w.settle();
+  assert.deepEqual(plain(w.local.focusSession), { start: now, until: now + 3600e3 });
+  assert.deepEqual(plain(w.sync.pause), { sites: ['x.com'] });
+  assert.deepEqual(cloud.writes.map((x) => [x.kind, x.data]), [['settings', { enabled: true, times: ['09:00'] }]], 'only what the Worker lacked is sent');
+  assert.equal(w.local.cloudStatus.ok, true);
+
+  // The arrivals' own change events are not news; ending the session here is.
+  const fire = (area, changes) => w.listeners.storageChanged.forEach((fn) => fn(changes, area));
+  fire('local', { focusSession: { newValue: { start: now, until: now + 3600e3 } } });
+  fire('sync', { pause: { newValue: { sites: ['x.com'] } } });
+  await w.settle();
+  assert.equal(cloud.writes.length, 1);
+  delete w.local.focusSession;
+  fire('local', { focusSession: { oldValue: { start: now } } });
+  await w.settle();
+  assert.deepEqual(cloud.writes.map((x) => [x.kind, x.data]).at(-1), ['session', null]);
+});
+
+test('without sync.local.json nothing is sent and the settings page is told to set it up', async () => {
+  const w = boot({ now: friday(10, 0), fetch: async () => { throw new Error('no file'); } });
+  await w.settle();
+  assert.equal(w.local.cloudStatus.setup, true);
 });

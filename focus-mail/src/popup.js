@@ -222,3 +222,16 @@ Promise.all([
   // redrawing them would close a time picker that is open.
   setInterval(renderNext, 20 * 1000);
 });
+
+// Another profile may have started a session or changed the settings: ask for the latest now, and
+// show whatever arrives while the popup is open.
+chrome.runtime.sendMessage({ type: 'cloud-sync' }).catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && changes.settings) settings = { ...S.DEFAULT_SETTINGS, ...(changes.settings.newValue || {}) };
+  if (area === 'sync' && changes.pause) pause = P.withDefaults(changes.pause.newValue);
+  if (area === 'local' && changes.focusSession) {
+    const next = changes.focusSession.newValue;
+    session = F.sessionRunning(Date.now(), next) ? next : null;
+  }
+  if ((area === 'sync' && (changes.settings || changes.pause)) || (area === 'local' && changes.focusSession)) render();
+});

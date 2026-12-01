@@ -15,6 +15,7 @@ import {gifts} from './gifts.js';
 import {sizes} from './sizes.js';
 import {trips,sweepTrips} from './trips.js';
 import {replacements} from './replacements.js';
+import {clearing} from './clearing.js';
 import {readCapture} from './capture.js';
 import {pushSubscriptions, sendTestPush, deliverDueReminders} from './push.js';
 import {latestRelease} from './releases.js';
@@ -141,6 +142,15 @@ export default {
     if (url.pathname === '/v1/drive/callback') {
       if (request.method !== 'GET') return json({error: 'Method not allowed.'}, 405);
       return await driveCallback(request, env);
+    }
+    // Clearing, the focus extension, syncs its settings here. It runs in both
+    // Chrome profiles and has content scripts in Gmail, so it carries its own
+    // token, CLEARING_TOKEN, which opens these records and nothing else. The
+    // owner's full token opens them too.
+    if (url.pathname === '/v1/clearing' || url.pathname.startsWith('/v1/clearing/')) {
+      if (!await authorized(request, env.CLEARING_TOKEN) && !await authorized(request, env.API_TOKEN)) return json({error: 'Unauthorized.'}, 401);
+      try { return await clearing(request, env, readValue, json); }
+      catch (error) { return json({error: error.status ? error.message : 'Storage unavailable. Check the D1 binding and schema.'}, error.status || 503); }
     }
     // Extension pages use their host permission. No cross-origin website access is granted.
     if (!await authorized(request, env.API_TOKEN)) return json({error: 'Unauthorized.'}, 401);

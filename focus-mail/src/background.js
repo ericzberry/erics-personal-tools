@@ -45,7 +45,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 // ── Paused sites ────────────────────────────────────────────────────────────────────────────
 // During work hours a listed site opens to the pause screen. Waiting it out grants a short pass;
 // each pass taken since the last mail delivery makes the next wait longer.
-importScripts('schedule.js', 'pause.js', 'focus.js');
+importScripts('schedule.js', 'pause.js', 'focus.js', 'sync.js');
 const P = self.FocusMailPause;
 const S = self.FocusMailSchedule;
 const PAUSE_PAGE = chrome.runtime.getURL('src/pause.html');
@@ -145,3 +145,130 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   })();
   return true; // reply is sent after the awaits
 });
+
+// ── Sync across Chrome profiles ─────────────────────────────────────────────────────────────
+// The delivery times, work hours and paused sites, a running focus session and the pause count
+// are kept the same in every profile through the owner's Worker (tools-api, /v1/clearing). Its
+// address and a Clearing-only token are read from sync.local.json beside the manifest: ignored by
+// Git, and shared by every profile that loads this folder unpacked. Without it, nothing syncs.
+const C = self.FocusMailSync;
+let cloudConfig;
+async function readCloudConfig() {
+  if (cloudConfig !== undefined) return cloudConfig;
+  try {
+    const c = await (await fetch(chrome.runtime.getURL('sync.local.json'))).json();
+    cloudConfig = c && /^https:\/\/[^/?#]+\/?$/.test(c.url) && typeof c.token === 'string' && c.token.length >= 32
+      ? { url: c.url.replace(/\/$/, ''), token: c.token } : null;
+  } catch {
+    cloudConfig = null;
+  }
+  return cloudConfig;
+}
+
+// What this profile knows of each record: the revision it last saw, when it last changed here, and
+// whether that change has reached the Worker yet. Kept in memory and persisted after every change.
+let cloudMeta;
+const loadMeta = async () => (cloudMeta ||= (await chrome.storage.local.get('cloud')).cloud || {});
+const saveMeta = () => chrome.storage.local.set({ cloud: cloudMeta });
+// A value just written here because it came from the Worker; its own change event is not news.
+const cloudEcho = {};
+
+async function applyFromCloud(kind, data) {
+  const { area, key } = C.KINDS[kind];
+  cloudEcho[kind] = JSON.stringify(data ?? null);
+  if (data === null) await chrome.storage[area].remove(key);
+  else await chrome.storage[area].set({ [key]: data });
+}
+
+async function syncOnce() {
+  const config = await readCloudConfig();
+  if (!config) return { ok: false, setup: true };
+  const call = async (path, method = 'GET', body) => {
+    const res = await fetch(`${config.url}/v1/clearing${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.status === 409) return null;
+    if (!res.ok) throw new Error(res.status === 401 ? 'The sync token was refused.' : `The Worker answered ${res.status}.`);
+    return res.json();
+  };
+  const { records } = await call('/snapshot');
+  const remoteById = new Map(records.map((r) => [r.id, r]));
+  const meta = await loadMeta();
+  const [sync, local] = await Promise.all([
+    chrome.storage.sync.get(['settings', 'pause']),
+    chrome.storage.local.get(['focusSession', 'pauseCount']),
+  ]);
+  const values = { sync, local };
+  let again = false;
+  for (const [kind, { id, area, key }] of Object.entries(C.KINDS)) {
+    const mark = meta[kind];
+    const r = remoteById.get(id);
+    const remote = r ? { data: r.data ?? null, changedAt: r.changedAt || 0 } : null;
+    const value = values[area][key];
+    const mine = mark
+      ? { data: value ?? null, changedAt: mark.changedAt || 0, synced: mark.synced !== false }
+      : value === undefined ? null : { data: value, changedAt: 0, synced: true };
+    const { apply, push } = C.resolve(kind, mine, remote);
+    if (apply !== undefined) await applyFromCloud(kind, apply);
+    let revision = r ? r.revision : null;
+    let changedAt = remote ? remote.changedAt : 0;
+    if (push !== undefined) {
+      changedAt = mine && !mine.synced ? mine.changedAt : Date.now();
+      const saved = await call(`/${id}`, 'PUT', { kind, data: push, changedAt, revision });
+      if (!saved) { again = true; continue; } // another profile wrote first; the next pass reconciles
+      revision = saved.record.revision;
+    }
+    if (meta[kind] !== mark) { again = true; continue; } // changed here meanwhile: still to send
+    meta[kind] = { revision, changedAt, synced: true };
+  }
+  await saveMeta();
+  return { ok: true, again };
+}
+
+let cloudChain = Promise.resolve();
+function syncSoon() {
+  cloudChain = cloudChain.then(async () => {
+    let status;
+    try {
+      status = await syncOnce();
+      if (status.again) status = await syncOnce();
+    } catch (e) {
+      status = { ok: false, error: e.message || 'Sync failed.' };
+    }
+    const { again, ...shown } = status;
+    await chrome.storage.local.set({ cloudStatus: { ...shown, at: Date.now() } });
+    return shown;
+  });
+  return cloudChain;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  let changed = false;
+  for (const [key, change] of Object.entries(changes)) {
+    const kind = C.kindOf(area, key);
+    if (!kind) continue;
+    const json = JSON.stringify(change.newValue ?? null);
+    if (cloudEcho[kind] === json) { delete cloudEcho[kind]; continue; }
+    changed = true;
+    cloudChain = cloudChain.then(async () => {
+      const meta = await loadMeta();
+      meta[kind] = { ...(meta[kind] || { revision: null }), changedAt: Date.now(), synced: false };
+      await saveMeta();
+    });
+  }
+  if (changed) syncSoon();
+});
+
+chrome.alarms.get('cloud-sync').then((a) => a || chrome.alarms.create('cloud-sync', { periodInMinutes: 1 })).catch(() => {});
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === 'cloud-sync') syncSoon(); });
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== 'cloud-sync') return undefined;
+  syncSoon().then(reply);
+  return true;
+});
+syncSoon();

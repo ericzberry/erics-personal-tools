@@ -395,7 +395,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   `src/restaurants.js` discovery and then `src/source-fetch.js`, which reads each
   cited source and marks claims supported only where the page says so),
   `/v1/rewards`, `/v1/rewards/programs[/…]`, `/v1/wallet[/…]`, `/v1/cards[/…]`, `/v1/travel[/…]`, `/v1/trips[/…]`, `/v1/people[/…]`,
-  `/v1/finance[/…]`, `/v1/personal[/…]`, `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`,
+  `/v1/finance[/…]`, `/v1/personal[/…]`, `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
   `/v1/push/…`, `/v1/drive/…`, `/v1/calendar/birthdays[/scan]`, `/v1/voice[/scan]`,
   `/v1/storage`, `/v1/backup[/files|/run|/restore]`, `/v1/weather`. `/v1/push/key` is public like the release route,
   because a device needs it before it can subscribe to anything. The AI-connection family
@@ -409,8 +409,8 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
 - `src/trips.js` — Travel planning records (`trip_records`), using the generic encrypted store.
 - `src/travel.js` — the generic encrypted record store; `src/cards.js`,
   `src/personal.js`, `src/health.js`, `src/reminders.js`, `src/gifts.js`, `src/sizes.js` and
-  `src/replacements.js` reuse it for `card_records`, `personal_records`, `health_records`,
-  `reminder_records`, `gift_records`, `size_records` and `replacement_records`.
+  `src/replacements.js` and `src/clearing.js` reuse it for `card_records`, `personal_records`, `health_records`,
+  `reminder_records`, `gift_records`, `size_records`, `replacement_records` and `clearing_records`.
   `src/finance.js` does not: the ledger is two relational tables, so it has its
   own handler, its own `p3` / `3-1-20260919` / `h3` / `r3` / `f5-…` / `i…` addressing, and the
   `/v1/finance/backfill` route that retrofits the record-per-account table.
@@ -469,7 +469,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`,
   `finance_properties`, `finance_valuations`, `finance_flows`, `finance_imports`), `personal-schema.sql` (`personal_records`), `health-schema.sql` (`health_records`),
   `reminders-schema.sql` (`reminder_records`), `gifts-schema.sql` (`gift_records`), `sizes-schema.sql` (`size_records`),
-  `replacements-schema.sql` (`replacement_records`),
+  `replacements-schema.sql` (`replacement_records`), `clearing-schema.sql` (`clearing_records`),
   `wallet-schema.sql` (`wallet_records`),
   `push-schema.sql` (`push_subscriptions`),
   `drive-schema.sql` (`drive_accounts`, `drive_tickets`),
@@ -553,7 +553,7 @@ layouts are per-machine and stay in `~/.hammerspoon/layouts/`, outside the repo.
 ## focus-mail/
 
 Clearing (first named Focus Mail; the folder kept the name): a separate, standalone
-Chrome extension (Manifest V3, no build step, no backend) that holds new Gmail back
+Chrome extension (Manifest V3, no build step) that holds new Gmail back
 and releases it at scheduled delivery times, and puts a pause screen in front of
 listed sites during work hours. Loaded unpacked from this folder in each Chrome
 profile. `src/schedule.js` is the schedule maths; `src/content.js` + `content.css`
@@ -563,6 +563,8 @@ sites; `src/pause.js` is the pause rules, `src/pause.html` + `pause-page.js`,
 `pause-scene.js` and `pause-words.js` are the pause screen; `src/focus.js` decides
 when focus is on (work hours or a session started from the popup); `src/popup.*` is
 the toolbar popup and `src/settings.*` the settings page (work hours, site list);
+`src/sync.js` reconciles settings and sessions across profiles through the Worker's
+`/v1/clearing` (configured by the ignored `sync.local.json`);
 `tests/preview.html` opens either page with stand-in storage for design review. Tests:
 `node --test focus-mail/tests/*.test.js`. It shares no code with the sidebar and is
 not part of the sidebar/mobile release process. See [its README](../focus-mail/README.md).

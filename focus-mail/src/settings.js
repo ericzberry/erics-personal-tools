@@ -169,6 +169,34 @@
     });
   }
 
+  // Sync: one line saying what is shared and when it last was, or what stands in the way.
+  function renderSync(status) {
+    const note = $('sync-note');
+    const ago = (t) => {
+      const m = Math.round((Date.now() - t) / 60000);
+      return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    };
+    $('sync-now').hidden = !status || status.setup;
+    note.classList.toggle('error', !!(status && !status.ok && !status.setup));
+    if (!status) note.textContent = 'Checking…';
+    else if (status.setup) note.textContent = 'Not set up, so these settings stay in this Chrome profile. Add sync.local.json to the Clearing folder to share them with your other profiles.';
+    else if (status.ok) note.textContent = `Work hours, paused sites, delivery times and focus sessions are the same in every Chrome profile, through your tools.ezberry.net. Synced ${ago(status.at)}.`;
+    else note.textContent = `Couldn’t sync ${ago(status.at)}: ${status.error} Changes here are kept and sent once it can.`;
+  }
+  if (ext) {
+    ext.storage.local.get('cloudStatus').then(({ cloudStatus }) => renderSync(cloudStatus));
+    ext.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.cloudStatus) renderSync(changes.cloudStatus.newValue);
+    });
+    $('sync-now').addEventListener('click', () => {
+      $('sync-note').textContent = 'Syncing…';
+      ext.runtime.sendMessage({ type: 'cloud-sync' }).catch(() => {});
+    });
+    ext.runtime.sendMessage({ type: 'cloud-sync' }).catch(() => {});
+  } else {
+    renderSync({ setup: true });
+  }
+
   (ext ? ext.storage.sync.get('pause') : Promise.resolve({})).then(({ pause: saved }) => {
     pause = P.withDefaults(saved);
     render();

@@ -149,6 +149,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 .primary:hover { filter: brightness(1.06); }
 .error { margin-top: 6px; color: var(--danger); font-size: 13px; }
+.note.error { margin-top: 4px; font-size: inherit; }
+.quiet {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  font-weight: 600;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background 0.15s;
+}
+.quiet:hover { background: var(--accent-soft); }
 
 /* The list: one line per site, the site's own icon first and its remove glyph last. */
 .sites {

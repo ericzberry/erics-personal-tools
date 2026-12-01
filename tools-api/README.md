@@ -88,6 +88,8 @@ reports that it cannot read a calendar. The sweep also rides the hourly
 ordinary rows into `reminder_records` and never creates, moves or deletes a
 calendar event. See [reminders](../docs/REMINDERS.md).
 
+`/v1/clearing` keeps Clearing, the focus extension in `focus-mail/`, the same in every Chrome profile: four records at fixed ids (delivery times, work hours and sites, a running focus session, the pause count) in `clearing_records`, through the same generic store and encryption. Apply `npx wrangler d1 execute erics-personal-tools --remote --file clearing-schema.sql` and set `CLEARING_TOKEN` (`npx wrangler secret put CLEARING_TOKEN`, 32+ random characters). That token opens `/v1/clearing` and nothing else, so the extension, which has content scripts in Gmail, never holds `API_TOKEN`; `API_TOKEN` opens it too. The extension decides how two copies are reconciled. See [Clearing](../focus-mail/README.md#sync-between-profiles).
+
 `/v1/push/*` delivers the combined Needs attention digest to a phone; reminder-only days retain the existing reminder wording. Apply `push-schema.sql`, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` with `npx wrangler secret put`, and keep the hourly `triggers.crons` entry in the Wrangler config. `GET /v1/push/key` is public; `PUT`/`DELETE /v1/push/subscriptions/:id` and `POST /v1/push/test` need the bearer token. A subscription's endpoint is a capability URL: it is encrypted at rest and never returned by the listing. See [notifications](../docs/NOTIFICATIONS.md).
 
 `GET /v1/storage` reports how much of Cloudflare's storage the account has used
