@@ -63,6 +63,8 @@ export const ledger = async () => {
     records,
     portfolios: of('portfolio').sort(byName),
     marks: of('mark'),
+    holdings: of('holding').sort(byName),
+    capital: of('capital'),
     properties: of('property').sort(byName),
     valuations: of('valuation'),
     imports: of('import').sort((a, b) => b.number - a.number)

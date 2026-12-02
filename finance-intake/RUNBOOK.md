@@ -37,7 +37,13 @@ forty holdings becomes the few class totals they add up to.
    wrong figure is corrected by saving the right one under the same portfolio,
    class and date, which the plan shows as `AMEND`. To stop counting something,
    save it as zero.
-9. **Liabilities are positive numbers under a liability class** (`mortgage`,
+9. **A fund's capital account is a `capital` entry, never a class figure.**
+   One entry per fund, per entity, per statement date, with the four
+   inception-to-date figures it prints (see README, "Private investments,
+   quarter by quarter"). A fund held by two entities is two entries, from each
+   entity's own statement. Backfilling history is filing each past quarter's
+   statement the same way; `list --holdings` shows which quarters are there.
+10. **Liabilities are positive numbers under a liability class** (`mortgage`,
    `loan`, `credit`). The app applies the sign.
 
 ## Steps

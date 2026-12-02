@@ -236,6 +236,46 @@ export function PositionsTable({rows=[],totals=null,currency='USD'}){
   ],{className:'overview-table overview-table--positions',role:'table','aria-label':'Private investments'});
 }
 
+// Each fund quarter by quarter, in every entity that holds it: one card a fund,
+// laid out the way an institution's is, so the two read alike. The line is the
+// fund's total across entities; the rows are each quarter, newest first, one
+// column per entity and a total where there is more than one. A figure carried
+// from an earlier quarter — the entity had no statement in this one — is set
+// in grey with the date it was stated, because it counts but was not read.
+// `funds` is what fundHistory returns.
+export function FundHistory({funds=[],currency='USD'}){
+  return Stack(funds.map(fund=>{
+    const many=fund.holders.length>1;
+    const read=fund.quarters.filter(quarter=>quarter.read);
+    const columns=1+fund.holders.length+(many?1:0);
+    const cell=(entry,holder)=>!entry?Label('—',{className:'overview-none'})
+      :entry.carried?Label(money(entry.value,currency),{className:'fund-cell--carried',title:`Last stated ${entry.asOf}`,
+        'aria-label':`${holder}: ${money(entry.value,currency)}, carried from ${entry.asOf}`})
+      :Amount(entry.value,currency);
+    return Section([
+      Stack([
+        Stack([Heading(fund.name,3,{className:'firm-name'}),
+          Label(fund.holders.map(holder=>holder.name).join(' · '),{className:'overview-meta'})],{className:'firm-title'}),
+        Stack([Amount(fund.value,currency)],{className:'firm-figure'})
+      ],{className:'firm-head'}),
+      read.length>1?LineChart({label:`${fund.name}, value by quarter`,height:84,marks:'last',axis:'ends',
+        points:read.map(quarter=>({label:quarter.label,value:quarter.total,x:quarter.period%10+Math.floor(quarter.period/10)*4})),
+        format:value=>money(value,currency),short:value=>moneyShort(value,currency)}):null,
+      Stack([
+        Stack(['Quarter',...(many?[...fund.holders.map(holder=>holder.name),'Total']:['Value'])].map(text=>Label(text)),
+          {className:`fund-quarter fund-quarter--cols-${Math.min(columns,5)} fund-quarter--head`,'aria-hidden':'true'}),
+        ...[...fund.quarters].reverse().map(quarter=>Stack([
+          Label(quarter.label),
+          ...quarter.cells.map((entry,index)=>cell(entry,fund.holders[index].name)),
+          ...(many?[quarter.read&&!quarter.carried?Amount(quarter.total,currency)
+            :quarter.read||quarter.carried?Label(money(quarter.total,currency),{className:'fund-cell--carried'}):Label('—',{className:'overview-none'})]:[])
+        ],{className:`fund-quarter fund-quarter--cols-${Math.min(columns,5)}`,
+          'aria-label':`${quarter.label}: ${quarter.cells.map((entry,index)=>`${fund.holders[index].name} ${entry?money(entry.value,currency):'none'}${entry?.carried?` (carried from ${entry.asOf})`:''}`).join(', ')}${many?`, total ${money(quarter.total,currency)}`:''}`}))
+      ],{className:'firm-quarters'})
+    ],{className:'firm-card fund-card','aria-label':fund.name});
+  }),{className:'firm-cards fund-cards'});
+}
+
 // Every house, with what it is worth, what is owed on it and what is left.
 // The hairline under the address fills with the owner's equity, so a house
 // worth twice its mortgage and one worth a tenth more than it look as

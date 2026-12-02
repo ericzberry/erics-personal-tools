@@ -467,6 +467,20 @@
   .firm-quarter{grid-template-columns:minmax(52px,.9fr) repeat(2,minmax(0,1.2fr)) minmax(44px,.7fr)}
   .firm-quarter>:nth-child(2){display:none}
 }
+/* A fund's quarters: the quarter, one column per entity holding it, and their
+   total where there is more than one. Entity names head their columns and may
+   wrap there, since a trust's name is longer than any figure under it. */
+.fund-quarter{display:grid;column-gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);
+  font-size:12px;font-variant-numeric:tabular-nums}
+.fund-quarter--cols-2{grid-template-columns:minmax(58px,.8fr) minmax(0,1.4fr)}
+.fund-quarter--cols-3{grid-template-columns:minmax(58px,.8fr) repeat(2,minmax(0,1.3fr))}
+.fund-quarter--cols-4{grid-template-columns:minmax(58px,.8fr) repeat(3,minmax(0,1.25fr))}
+.fund-quarter--cols-5{grid-template-columns:minmax(52px,.7fr) repeat(4,minmax(0,1.2fr))}
+.fund-quarter>:not(:first-child){text-align:end;white-space:nowrap}
+.fund-quarter--head{border-top:0;padding:0 0 3px;color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.fund-quarter--head>:not(:first-child){white-space:normal;text-transform:none;letter-spacing:0;font-size:11px;hyphens:auto}
+.fund-quarter strong.amount{font-weight:500}
+.fund-quarter .fund-cell--carried{color:var(--muted)}
 .firm-cash{margin-top:2px}
 .firm-cash .record-row{padding-block:4px}
 .firm-cash .record-row>p{margin:0;color:var(--muted);font-size:12px}

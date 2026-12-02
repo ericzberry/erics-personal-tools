@@ -82,6 +82,7 @@ re-entering it in the extension and on the phone.
 ```bash
 node finance-intake/ledger.mjs list                  # every portfolio and its figures
 node finance-intake/ledger.mjs list --json           # the same, machine-readable
+node finance-intake/ledger.mjs list --holdings       # every private investment per entity, with its statements by date
 node finance-intake/ledger.mjs show "Estate"         # one portfolio, class by class, with history and each figure's source
 node finance-intake/ledger.mjs trail                 # every import, newest first, and what became of each figure
 node finance-intake/ledger.mjs trail "Estate"        # only the lines that touch one portfolio
@@ -189,6 +190,38 @@ Chase lists them on the overview, which is a hash route of its own:
 `secure.chase.com/web/auth/dashboard#/dashboard/overview`. That is the link the
 tool offers under **Open an account page**, rather than wherever the dashboard
 happens to land.
+
+## Private investments, quarter by quarter
+
+A fund is not a class figure either. Each fund an entity holds is its own
+investment, and each capital account statement is one dated row against it, so
+NextView IV held by the estate and by a trust is two investments, and every
+quarter filed for each is a point in its history. The app lays them out under
+**Private investments → By quarter**: one card a fund, one column per entity.
+
+A statement goes in the same figure file, as `"kind": "capital"`:
+
+```json
+{
+  "source": "NextView IV Q4 2025 capital account.pdf",
+  "file": "/path/to/NextView IV Q4 2025 capital account.pdf",
+  "figures": [
+    {"kind": "capital", "portfolio": "Estate", "investment": "NextView Ventures IV",
+     "asOf": "2025-12-31", "value": 412000, "contributed": 300000, "distributed": 25000,
+     "commitment": 500000, "from": ["Ending capital account", "Contributions, inception to date"]}
+  ]
+}
+```
+
+`value`, `contributed`, `distributed` and `commitment` are what the statement
+prints, inception-to-date — never a period's movement. `unfunded` only when
+the statement states it. `investment` is matched within that portfolio the
+way a portfolio name is (number `h11`, exact name, or a unique fragment); add
+`"create": true` and `"vehicle"` (`fund`, `equity`, `spv`, `safe`) to register
+one the entity does not hold yet. `list --holdings` shows every investment and
+the quarters already filed, which is where a backfill starts. The preview
+flags a date that is not a quarter end, a value that moved more than 40%, and
+funded or returned to date going down.
 
 ## Properties
 

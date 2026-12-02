@@ -1,5 +1,5 @@
 import {FinanceView,PortfolioGroup,ImportGroup,BreakdownList,TrendTable,FoldReview,CapitalReview,PagePanel,Figure,money,positionFigures,FigureList,propertyDetail,quarterPoints,quarterChange} from './components/finance.js';
-import {NetWorthHero,NetWorthChart,Allocation,LiquiditySummary,PositionsTable,PropertiesTable,Institutions,allocationGroups,changeText} from './components/finance-overview.js';
+import {NetWorthHero,NetWorthChart,Allocation,LiquiditySummary,PositionsTable,FundHistory,PropertiesTable,Institutions,allocationGroups,changeText} from './components/finance-overview.js';
 import {share} from './components/charts.js';
 import {RecordRow,AttachmentCard,Button,RowAction,Amount,EDIT_GLYPH,DELETE_GLYPH,HISTORY_GLYPH,SHOW_GLYPH,REFRESH_GLYPH,Note,Stack,ActionGroup,Option,setStatus,downloadFile} from './components/ui.js';
 import {attachFileDrop} from './components/file-drop.js';
@@ -8,7 +8,7 @@ import {figuresOn,explainBy,ledgerRows,canonicalClass} from './finance-data.js';
 import {writeXlsx} from './xlsx-write.js';
 import {readStatement,trimForReading,ACCEPTED,MAX_BYTES,MAX_SEND} from './statement-text.js';
 import {MAX_PAGE_TEXT} from './finance-page-read.js';
-import {normalizeFinance,financeSummary,financeCurrencies,netWorthSeries,groupFinanceRecords,parseFinanceUpdates,foldReadings,portfoliosOf,markRef,portfolioRef,classLabel,registrationLabel,classById,institutionName,signed,firmCode,foldCapital,holdingsOf,holdingRef,capitalRef,vehicleLabel,vehicleShort,vehicleOf,vehicleFigures,propertiesOf,propertiesOn,propertyRef,valuationRef,valueSourceById,valueSourceLabel,zillowHome,flowRef,FIRMS,PROPERTY_CLASS,PROPERTY_DEBT_CLASS,SITE_CLASSES,REGISTRATIONS,VEHICLES,VALUE_SOURCES,WHOLE_SHARE,shareText,
+import {normalizeFinance,fundHistory,financeSummary,financeCurrencies,netWorthSeries,groupFinanceRecords,parseFinanceUpdates,foldReadings,portfoliosOf,markRef,portfolioRef,classLabel,registrationLabel,classById,institutionName,signed,firmCode,foldCapital,holdingsOf,holdingRef,capitalRef,vehicleLabel,vehicleShort,vehicleOf,vehicleFigures,propertiesOf,propertiesOn,propertyRef,valuationRef,valueSourceById,valueSourceLabel,zillowHome,flowRef,FIRMS,PROPERTY_CLASS,PROPERTY_DEBT_CLASS,SITE_CLASSES,REGISTRATIONS,VEHICLES,VALUE_SOURCES,WHOLE_SHARE,shareText,
   importRef,importsOf,importOf,importName,importKind,importKindById,fingerprint,seenBefore,sameMoney,importTrail,trailSubject,toCents} from './finance-data.js';
 import {firmLabel} from './account-sites.js';
 import {mountVaultGate,vaultReason} from './vault-gate.js';
@@ -73,6 +73,9 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   // survives a redraw the way the entities' does.
   let sourcesBy='source';
   const openSources=new Set();
+  // Private investments read as they stand today, or each fund quarter by
+  // quarter in every entity holding it.
+  let positionsBy='now';
   // Which classes in Allocation are open down to their figures.
   const openClasses=new Set();
   let exportUrl='';
@@ -1198,7 +1201,21 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       unfunded:sum(position=>vehicleFigures(position.holding.vehicle).committed?position.unfunded:0),
       value:sum(position=>position.value)};
     totals.multiple=totals.contributed>0?Math.round(((totals.value+totals.distributed)/totals.contributed)*100)/100:null;
-    $('positions').replaceChildren(...(positions.length?[PositionsTable({currency,
+    // By quarter appears only once some fund has more than one quarter to
+    // show; with one, it would be today's table again.
+    const funds=fundHistory(positions.map(entry=>entry.position),
+      {portfolioName:number=>groups.find(group=>group.portfolio.number===number)?.portfolio.name||`Portfolio ${number}`});
+    const history=funds.some(fund=>fund.quarters.length>1);
+    if(!history)positionsBy='now';
+    $('positions-panel-aside').replaceChildren(...(history?[Stack(POSITION_VIEWS.map(([by,label])=>{
+      const chosen=by===positionsBy;
+      const button=Button(label,{variant:chosen?'primary':'secondary',size:'compact','aria-pressed':String(chosen)});
+      button.addEventListener('click',()=>{positionsBy=by;renderHoldings(groups,newest);});
+      return button;
+    }),{className:'currency-switch',role:'group','aria-label':'Read private investments'})]:[]));
+    if(positionsBy==='quarter'){
+      $('positions').replaceChildren(FundHistory({funds,currency}));
+    }else $('positions').replaceChildren(...(positions.length?[PositionsTable({currency,
       // A total of one row is that row again.
       totals:positions.length>1?totals:null,
       rows:positions.map(entry=>{
@@ -1240,6 +1257,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   // it, and its date where that disagrees with the group's. Nothing here is
   // edited; a figure is corrected where it is held, under Entities.
   const SOURCE_VIEWS=[['source','Source'],['portfolio','Entity'],['class','Class']];
+  const POSITION_VIEWS=[['now','Today'],['quarter','By quarter']];
   function renderSources(){
     const groups=explainBy(figuresOn(records,{currency}),sourcesBy,{today:now()});
     $('sources-panel').hidden=!groups.length;

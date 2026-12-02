@@ -343,6 +343,21 @@ when there is any, and Committed, Funded, Returned, Unfunded and Value sit under
 **Private investments** in the breakdown. Unfunded is not counted as a
 liability — nobody can demand all of it today.
 
+**Each fund is also read quarter by quarter, in every entity that holds it.**
+Every capital account is kept as its own dated row, so filing past quarters'
+statements builds each position's history. Private investments on the page has
+a **Today | By quarter** switch, shown once some fund has more than one quarter;
+By quarter is one card a fund (`fundHistory` in `finance-data.js`,
+`FundHistory` in `components/finance-overview.js`): positions following one
+statement, or filed separately under the same name, are one fund, with one
+column per entity at its own share and a total where there is more than one.
+A quarter shows the last statement struck in it; an entity with no statement
+that quarter carries its previous one in grey, with its date on hover, because
+it counts but was not read. A quarter nobody filed is still a row. Fund history
+is not floored at the ledger's history start: a 2021 statement is a reading of
+2021. `finance-intake/ledger.mjs` files statements as `"kind": "capital"`
+entries.
+
 **Reading a capital account statement is the same errand as reading any other
 document.** The owner drops the file and does not say what kind it is: the
 reading returns account figures under `readings` and capital accounts under

@@ -1033,6 +1033,64 @@ export function positionsOn(records,when){
       disputed:!!holding.stated&&holding.stated!==holding.vehicle};
   });
 }
+// Each fund quarter by quarter, in every entity that holds it. The owner reads
+// a fund as one thing — NextView IV — held in pieces by the estate and by a
+// trust, and asks what each piece was worth at each quarter end and how that
+// has moved. A capital account is already one dated row per position, so this
+// only lays those rows out: grouped by the vehicle (positions following one
+// statement, and separately filed positions under the same name), one column
+// per entity, one row per quarter.
+//
+// A quarter shows the last statement struck in it. A quarter with no statement
+// for an entity that had one before carries that one forward, marked `carried`,
+// because the ledger counts it that way — a figure stands until a later one
+// replaces it — but it is not a reading of that quarter and the screen says so.
+// Before an entity's first statement it holds nothing, and a quarter in which
+// nobody had a statement is still a row, so a gap in the paperwork is visible
+// as a gap. Fund history is not floored at HISTORY_START: a capital account
+// from 2021 is a true reading of 2021, which is the point of keeping it.
+export function fundHistory(positions,{portfolioName=number=>`Portfolio ${number}`}={}){
+  const funds=new Map();
+  for(const position of positions){
+    if(!position.history?.length)continue;
+    const source=positions.find(entry=>entry.holding.number===position.from)?.holding||position.holding;
+    const key=matchKey(source.name)||`h${source.number}`;
+    if(!funds.has(key))funds.set(key,{key,name:source.name,positions:[]});
+    funds.get(key).positions.push(position);
+  }
+  return [...funds.values()].map(fund=>{
+    const share=position=>position.share??WHOLE_SHARE;
+    const part=(position,figure)=>Math.round((figure||0)*share(position)/100)/100;
+    const holders=fund.positions.map(position=>({holding:position.holding.number,portfolio:position.holding.portfolio,
+      name:portfolioName(position.holding.portfolio),
+      // Oldest first, scaled to this entity's share of the vehicle.
+      statements:[...position.history].sort((a,b)=>a.asOf.localeCompare(b.asOf)).map(entry=>({asOf:entry.asOf,
+        quarter:quarterNumber(entry.asOf),value:part(position,entry.value),
+        contributed:part(position,entry.contributed),distributed:part(position,entry.distributed)}))}))
+      .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+    const all=holders.flatMap(holder=>holder.statements.map(entry=>entry.quarter));
+    const first=Math.min(...all),last=Math.max(...all);
+    const quarters=[];
+    for(let period=first;period<=last;period=period%10===4?period+7:period+1){
+      const cells=holders.map(holder=>{
+        const inside=holder.statements.filter(entry=>entry.quarter===period).at(-1);
+        if(inside)return {...inside,carried:false};
+        const before=holder.statements.filter(entry=>entry.quarter<period).at(-1);
+        return before?{...before,carried:true}:null;
+      });
+      const held=cells.filter(Boolean);
+      quarters.push({period,label:quarterName(period),cells,
+        total:Math.round(held.reduce((sum,cell)=>sum+cell.value,0)*100)/100,
+        // A total resting on a figure carried from an earlier quarter is not a
+        // reading of this one either.
+        carried:held.some(cell=>cell.carried),read:held.some(cell=>!cell.carried)});
+    }
+    const latest=quarters.at(-1);
+    return {key:fund.key,name:fund.name,holders:holders.map(({holding,portfolio,name})=>({holding,portfolio,name})),
+      quarters,value:latest?.total||0};
+  }).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name));
+}
+
 // A figure is one observation: an amount, on a date, stated by one source. A
 // total is only ever a sum of them, so any total can be taken apart again into
 // the figures it adds up — each with the day it was observed and where — and
