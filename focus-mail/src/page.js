@@ -5,14 +5,13 @@
   if (window.__focusMailPage) return;
   window.__focusMailPage = true;
   const holding = () => document.documentElement.dataset.focusmailHold === 'on';
-  // A verification code's pop-up is let through; see urgent.js, loaded just before this file.
-  const urgent = (title, options) => {
-    try {
-      return window.FocusMailUrgent.isUrgent(`${title || ''} ${(options && options.body) || ''}`);
-    } catch {
-      return false;
-    }
-  };
+  // A verification code's pop-up is let through. content.js has the rule (urgent.js) and answers this
+  // event by cancelling it, before dispatchEvent returns. No answer means not urgent.
+  const urgent = (title, options) =>
+    !document.dispatchEvent(new CustomEvent('clearing:urgent', {
+      cancelable: true,
+      detail: `${title || ''} ${(options && options.body) || ''}`,
+    }));
   const silenced = (title, options) => holding() && !urgent(title, options);
 
   const Native = window.Notification;

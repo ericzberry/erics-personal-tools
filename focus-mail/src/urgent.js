@@ -1,6 +1,7 @@
 // Mail that cannot wait for the next delivery: verification codes, 2FA prompts, sign-in and
 // password-reset links. Matched on a row's sender, subject and snippet, and on a notification's
-// text. Loaded in Gmail's own page (for page.js), in the content script, and as CommonJS in Node.
+// text. Loaded in the content script only, and as CommonJS in Node: Chrome runs a file listed in two
+// content_scripts entries just once per page, so listing it for page.js too left content.js without it.
 (function (root) {
   const NAMED =
     /\b(verification|verify|verifying|security|sign[- ]?in|log[- ]?in|authentication|authorization|access|one[- ]?time|single[- ]use|confirmation|activation)\s+(code|passcode|password|pin|link|token)\b|\b(otp|2fa|mfa|passcode|magic link)\b|\b(two|2|multi)[- ]?(factor|step)\b/i;

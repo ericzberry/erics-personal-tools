@@ -34,7 +34,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     const target = { tabId: tab.id };
     try {
       await chrome.scripting.insertCSS({ target, files: ['src/content.css'] });
-      await chrome.scripting.executeScript({ target, files: ['src/urgent.js', 'src/page.js'], world: 'MAIN' });
+      await chrome.scripting.executeScript({ target, files: ['src/page.js'], world: 'MAIN' });
       await chrome.scripting.executeScript({ target, files: ['src/schedule.js', 'src/pause.js', 'src/focus.js', 'src/urgent.js', 'src/content.js'] });
     } catch {
       // A discarded or still-loading tab gets the manifest's scripts when it loads.

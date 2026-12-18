@@ -134,8 +134,10 @@ off the clock (mail arrives as it comes, and buttons to start a 30-minute, 1-hou
   Copies from before 0.1.3 can't stop, so the row marker was renamed in 0.1.4 and theirs
   no longer hides anything.
 - `src/urgent.js` decides what cannot wait (codes, 2FA, sign-in and reset mail) from a
-  row's sender, subject and snippet, or a pop-up's text. It loads in both the content
-  script and Gmail's own page. A Gmail tab open since before 0.1.6 lets the rows
+  row's sender, subject and snippet, or a pop-up's text. It loads only in the content
+  script; `src/page.js` asks it about a pop-up with a `clearing:urgent` event. Never list one
+  file in two `content_scripts` entries: Chrome runs it once per page, so one of them goes
+  without (that let all new mail through in freshly loaded tabs from 0.1.6 to 0.4.0). A Gmail tab open since before 0.1.6 lets the rows
   through at once but needs one reload before the pop-ups come through.
 - `src/pause.js` decides which URL is paused, when, and for how long. `src/background.js`
   watches navigations (`webNavigation`, plus tab address changes and tab switches for

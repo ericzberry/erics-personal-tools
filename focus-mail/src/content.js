@@ -35,7 +35,16 @@
   function rowIsUrgent(row) {
     const cells = row.querySelectorAll('.yX, .bog, .y2');
     const text = cells.length ? [...cells].map((c) => c.textContent).join(' ') : row.textContent;
-    return U.isUrgent(text);
+    try {
+      return U.isUrgent(text);
+    } catch {
+      return false; // never let a failed check stop the rest of the list from being held
+    }
+  }
+
+  // page.js, in Gmail's own page, asks whether a pop-up is urgent; cancelling the event says yes.
+  function answerUrgent(event) {
+    if (U.isUrgent(event.detail)) event.preventDefault();
   }
 
   // Marks held rows; returns how many are held. Leaves every row visible outside the held views.
@@ -74,6 +83,7 @@
   }
 
   function start() {
+    document.addEventListener('clearing:urgent', answerUrgent);
     let settings = { ...S.DEFAULT_SETTINGS };
     let manualCutoff = 0;
     let pause = null; // work hours live with the paused sites
@@ -168,7 +178,7 @@
     });
   }
 
-  const api = { HELD, rowIsUrgent, isHeldView, isClosedView, applyToRows, countReleased, stripCount, accountFromTitle };
+  const api = { HELD, rowIsUrgent, answerUrgent, isHeldView, isClosedView, applyToRows, countReleased, stripCount, accountFromTitle };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else if (typeof chrome !== 'undefined' && chrome.storage) start();
 })(typeof globalThis !== 'undefined' ? globalThis : self);
