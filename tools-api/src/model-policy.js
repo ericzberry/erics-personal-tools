@@ -19,6 +19,11 @@ export const TASK_POLICIES = {
   'cards.category':{label:'Purchase reading',level:1,outputTokens:600,web:false,maxCost:0.01},
   'cards.research':{label:'Card issuer research',level:3,outputTokens:4000,web:true,maxCost:0.10},
   'rewards.benefits':{label:'Card benefit research',level:3,outputTokens:9000,web:true,maxCost:0.15},
+  // Every perk of one card or membership, as sentences. The Worker runs it on a
+  // schedule, once a week per product, so its ceiling is what a week costs.
+  'perks.research':{label:'Card perks and discounts',level:3,outputTokens:9000,web:true,maxCost:0.15},
+  // Sellers, prices, codes and portals for one purchase, on a press.
+  'purchase.research':{label:'Best place to buy',level:3,outputTokens:5000,web:true,maxCost:0.12},
   // One press reads the page for everything it states about the owner's
   // rewards: the balances, the credit trackers a card prints beside them, what
   // the card earns, and the benefits that carry no figure at all. A premium

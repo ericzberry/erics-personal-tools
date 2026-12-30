@@ -23,6 +23,8 @@ import {storageUsage,sweepStorage} from './quota.js';
 import {backupRoutes,sweepBackup,sweepHealthBackup,BACKUP_CRON} from './backup.js';
 import {rewardsSettings,researchCardBenefits,readLoyaltyBalances} from './rewards.js';
 import {wallet} from './wallet.js';
+import {perks,sweepPerks} from './perks.js';
+import {researchPurchase} from './purchases.js';
 import {aiSettings,savedConnection} from './ai-settings.js';
 import {generate,listModels} from './providers.js';
 import {discoverRestaurants,readRestaurantRequest} from './restaurants.js';
@@ -102,6 +104,9 @@ export default {
     // Cheap, and the only chance to say something before a limit is reached
     // rather than after. It notifies at a threshold crossing and not otherwise.
     ctx.waitUntil(sweepStorage(env, {log: message => console.log(message)}));
+    // What the owner's cards give, one product an hour at most and each once a
+    // week. It never throws, so a lookup that fails costs nothing beside it.
+    ctx.waitUntil(sweepPerks(env, {log: message => console.log(message)}));
   },
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -160,7 +165,7 @@ export default {
         await env.DB.prepare('SELECT id FROM ai_connections LIMIT 1').all();
         return json({ok: true, service: 'erics-tools-api', version: 2});
       }
-      const operation=/^\/v1\/ai-connections\/([a-f0-9-]{36})\/(models|test|generate|restaurants|restaurant-intent|card-category|card-research|card-benefits|balance-intake|finance-intake|tax-intake|capture|subscription-intake|subscription-research)$/.exec(path);
+      const operation=/^\/v1\/ai-connections\/([a-f0-9-]{36})\/(models|test|generate|restaurants|restaurant-intent|card-category|card-research|card-benefits|balance-intake|finance-intake|tax-intake|capture|subscription-intake|subscription-research|purchase-research)$/.exec(path);
       if(operation){
         const [,id,action]=operation;
         if(request.method!==(action==='models'?'GET':'POST'))return json({error:'Method not allowed.'},405);
@@ -169,6 +174,7 @@ export default {
         const input=JSON.parse(await readValue(request, ['finance-intake','tax-intake','subscription-intake'].includes(action)?MAX_AI_BYTES:MAX_BYTES));
         if(action==='card-category')return json(await classifyPurchase(connection,input));
         if(action==='card-research')return json(await researchCard(connection,input));
+        if(action==='purchase-research')return json(await researchPurchase(connection,input));
         if(action==='card-benefits')return json(await researchCardBenefits(connection,input));
         if(action==='balance-intake')return json(await readLoyaltyBalances(connection,input));
         if(action==='subscription-intake')return json(await readSubscriptions(connection,input));
@@ -187,6 +193,7 @@ export default {
       if(path.startsWith('/v1/calendar/'))return await calendarRoutes(request,env,readValue,json);
       if(path==='/v1/voice'||path.startsWith('/v1/voice/'))return await voice(request,env,readValue,json);
       if(path==='/v1/rewards/programs'||path.startsWith('/v1/rewards/programs/'))return await rewardPrograms(request,env,readValue,json);
+      if(path==='/v1/perks'||path.startsWith('/v1/perks/'))return await perks(request,env,json);
       if(path==='/v1/rewards')return await rewardsSettings(request,env,readValue,json);
       if(path==='/v1/wallet'||path.startsWith('/v1/wallet/'))return await wallet(request,env,readValue,json);
       if(path==='/v1/finance'||path.startsWith('/v1/finance/'))return await finance(request,env,readValue,json);

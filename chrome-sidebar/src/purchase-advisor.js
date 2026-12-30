@@ -1,9 +1,11 @@
-import {AdvisorView,AdviceConditions,Advice,StandingAdvice} from './components/purchase-advisor.js';
+import {AdvisorView,AdviceConditions,Advice,StandingAdvice,Buying} from './components/purchase-advisor.js';
 import {PurchaseReading} from './components/cards.js';
 import {setStatus} from './components/ui.js';
 import {aiConnections} from './ai-connection.js';
 import {parsePurchaseIntent,normalizeCard,walletCards,key as cardKey} from './card-data.js';
 import {advise,bestByCategory} from './purchase-data.js';
+import {parseBuyingResearch,buyingPlan} from './buying-data.js';
+import {perkList} from './perk-data.js';
 // A card the wallet holds with no earning terms is looked up by itself, once
 // per card per device and again a week after an attempt that found nothing,
 // so a card is compared without anyone having to ask for its rates and an
@@ -15,14 +17,14 @@ const markTried=name=>{try{globalThis.localStorage?.setItem(RESEARCH_KEY,JSON.st
 // Rewards', `programs` holds the offer catalogues; every one is read and never
 // written, so what is in them stays those tools' to change. A host that has no
 // programs store simply has no offers.
-export function mountPurchaseAdvisor(root,{credentials,cards,wallet=null,programs=null,remote,onSettings=()=>{},onChanged=()=>{},embedded=false}){
+export function mountPurchaseAdvisor(root,{credentials,cards,wallet=null,programs=null,perks=null,remote,onSettings=()=>{},onChanged=()=>{},embedded=false}){
   root.replaceChildren(AdvisorView({embedded}));
   const $=key=>root.querySelector(`#advisor-${key}`);
-  let token='',generation=0,busy=false,filling=false,reading=null,readFrom='',records=[],held=[],catalogs=[],conditionKey='';
+  let token='',generation=0,busy=false,filling=false,reading=null,readFrom='',records=[],held=[],catalogs=[],documents=[],research=null,conditionKey='';
   const connections=aiConnections({load:async current=>(await remote(current,'/v1/ai-connections')).connections,need:'to read a purchase.'});
   const status=(message,target='status',tone='')=>setStatus($(target),message,tone);
   function controls(){for(const control of root.querySelectorAll('input,select,textarea,button'))control.disabled=busy||!token;}
-  function clearResult(){conditionKey='';$('conditions').replaceChildren();$('result').replaceChildren();status('','purchase-status');}
+  function clearResult(){conditionKey='';$('conditions').replaceChildren();$('result').replaceChildren();research=null;$('buying').replaceChildren();status('','purchase-status');}
   function clearReading(){reading=null;readFrom='';$('reading').replaceChildren();$('adjust').hidden=true;$('adjust').open=false;$('category').value='';$('amount').value='';$('channel').value='Direct';}
   function showReading(){$('reading').replaceChildren(...PurchaseReading(reading));if(reading)$('adjust').hidden=false;}
   // An owner correction replaces AI's confidence and explanation but keeps the
@@ -66,6 +68,22 @@ export function mountPurchaseAdvisor(root,{credentials,cards,wallet=null,program
     const confirmed=[...$('conditions').querySelectorAll('input:checked')].map(node=>node.getAttribute('data-confirm'));
     $('result').replaceChildren(...Advice(advise({cards:records,wallet:held,catalogs,purchase,confirmed})));controls();
   }
+  // Where to buy it, over live prices. The search is told what is being bought
+  // and nothing about the cards; what each would give back is worked out here.
+  async function findPrice(){
+    const description=$('purchase').value.trim();
+    if(!description)throw Error('Describe what you are buying.');
+    if(globalThis.navigator?.onLine===false)throw Error('Finding prices needs internet.');
+    const id=await connections.id(token),current=generation;
+    status('Checking stores, codes and cash back. This takes about a minute.','purchase-status','progress');
+    const found=parseBuyingResearch(await remote(token,`/v1/ai-connections/${id}/purchase-research`,{method:'POST',value:{purchase:description},timeoutMs:180000}));
+    if(current!==generation||$('purchase').value.trim()!==description)return;
+    clearResult();research=found;renderBuying();status('','purchase-status');
+  }
+  function renderBuying(){
+    $('buying').replaceChildren(...(research?Buying(buyingPlan(research,{cards:records,wallet:held,catalogs,perks:perkList({entries:held,documents})})):[]));
+  }
+  $('price').addEventListener('click',()=>run(findPrice,'purchase-status'));
   $('form').addEventListener('submit',event=>{event.preventDefault();run(async()=>{
     // A changed description invalidates the previous reading; an owner-adjusted
     // reading is kept, so asking again never overwrites a manual correction.
@@ -94,16 +112,16 @@ export function mountPurchaseAdvisor(root,{credentials,cards,wallet=null,program
   }
   async function refresh(){
     const next=await credentials.get();
-    if(next!==token){generation++;token=next;records=[];held=[];catalogs=[];clearReading();clearResult();}
+    if(next!==token){generation++;token=next;records=[];held=[];catalogs=[];documents=[];clearReading();clearResult();}
     if(!token){controls();status('Connect in Settings to download your cards.');return;}
     const current=generation;
-    const [found,entries,lists]=await Promise.all([read(cards,'/v1/cards'),read(wallet,'/v1/rewards'),read(programs,'/v1/rewards/programs')]);
+    const [found,entries,lists,given]=await Promise.all([read(cards,'/v1/cards'),read(wallet,'/v1/rewards'),read(programs,'/v1/rewards/programs'),read(perks,'/v1/perks')]);
     if(current!==generation)return;
     // A card, a credit or an offer saved since the last answer changes it, so
     // the answer is worked out again over the new records rather than left
     // standing or wiped; a refresh that found nothing new touches nothing.
     const changed=JSON.stringify([found,entries,lists])!==JSON.stringify([records,held,catalogs]);
-    records=found;held=entries;catalogs=lists;
+    records=found;held=entries;catalogs=lists;documents=given;renderBuying();
     if(changed&&$('result').children.length){try{recommend();}catch(error){clearResult();status(error.message,'purchase-status','error');}}
     controls();renderStanding();
     status(records.length||unrated().length?'':'No card has earning rates yet. Add them under Card rates.');

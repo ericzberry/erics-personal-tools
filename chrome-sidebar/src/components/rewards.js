@@ -4,34 +4,39 @@ import {programName} from '../balance-data.js';
 import {formatRate} from '../rate-data.js';
 const {Stack,Note,Notice,Button,ActionGroup,Disclosure,ToolTitle,Section,Strong,Link,Label,Tabs,FormField,Option}=UI;
 const CADENCE_OPTIONS=[{text:'Does not reset',value:''},...Object.entries(CADENCE_LABELS).map(([value,text])=>({text,value}))];
-// The four questions the wallet answers, one tab each, in the order they are
-// asked: what is worth doing, what is held, what to pay with, what the points
+// The five questions the wallet answers, one tab each, in the order they are
+// asked: what to pay with, everything it gives, what is worth doing, what is held, what to pay with, what the points
 // can do. A tab is in the row only while it has something to answer — a new
 // wallet opens on Wallet alone — and the row's label is the heading for what
 // is under it, so nothing inside repeats it.
-export const REWARDS_VIEWS=Object.freeze(['pay','foryou','wallet','points']);
+export const REWARDS_VIEWS=Object.freeze(['pay','perks','foryou','wallet','points']);
 export function RewardsView(){
   const field=(key,label,kind='text',options,placeholder)=>UI.FormField({id:`reward-${key}`,label,kind,options,placeholder});
   return Stack([ToolTitle('Rewards & benefits',{actionsId:'rewards-connection',statusId:'rewards-status'}),
     Tabs({id:'rewards-tabs',label:'Rewards',items:[
-      // Which card to use: the best card for each kind of spending, then one
+      // Where to buy and which card to use: the best card for each kind of spending, then one
       // purchase and one answer, with the card terms it rests on behind one
       // closed line. It leads the row because it is the question the tool is
       // opened to answer. The key stays `pay` so older links still land here.
-      {key:'pay',label:'Best card',hidden:true,content:[
+      {key:'pay',label:'Buying',hidden:true,content:[
         Stack([],{id:'rewards-pay'}),
         Disclosure('Card rates',[Stack([],{id:'rewards-rates'})],{id:'rewards-rates-drawer'})]},
-      // What is worth doing: the short ranked list, then the catalogues to
-      // browse behind one closed line rather than a tab of their own.
-      {key:'foryou',label:'For you',hidden:true,content:[
-        Stack([],{id:'rewards-foryou',className:'rewards-foryou'}),
-        ActionGroup([],{id:'rewards-foryou-actions',compact:true}),
+      // Everything the cards and memberships give, one sentence each, then the
+      // offers the programs are running behind one closed line.
+      {key:'perks',label:'Perks',hidden:true,content:[
+        UI.FindField({id:'perks-search',label:'Find a perk',placeholder:'Find a perk'}),
+        Notice('',{id:'perks-status'}),
+        Stack([],{id:'perks-list',className:'perk-list'}),
         Disclosure('Browse offers',[
           UI.FindField({id:'programs-search',label:'Find an offer',placeholder:'Airline, hotel, merchant…'}),
           Stack([],{id:'programs-filter'}),
           Notice('',{id:'programs-status'}),
           Stack([],{id:'programs-list',className:'program-offers'})
         ],{id:'programs-browse',hidden:true})]},
+      // What is worth doing: one short ranked list.
+      {key:'foryou',label:'To do',hidden:true,content:[
+        Stack([],{id:'rewards-foryou',className:'rewards-foryou'}),
+        ActionGroup([],{id:'rewards-foryou-actions',compact:true})]},
       {key:'wallet',label:'Wallet',content:[
         // The page beside the panel, when it is one a reading can be taken
         // off: the import review sits at the head of the wallet it fills.
@@ -266,6 +271,15 @@ function BalanceRow(row,label=''){
 // and one primary next step at the end of the line. What decides it — done,
 // not useful — are the row's own verbs; the rest of the resolutions wait
 // under the row until asked for.
+// A perk is its sentence. Under it, only what the sentence cannot know: which
+// card, what is left, when it ends, and whether it still has to be turned on.
+const dayLabel=date=>new Date(`${date}T12:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+export function PerkRow(perk){
+  const ends=perk.ends&&(perk.days<=45||!perk.cadence)?`${perk.cadence?'resets after':'ends'} ${dayLabel(perk.ends)}`:'';
+  return UI.RecordRow({title:perk.sentence,
+    detail:[perk.isNew?'New':'',perk.source,perk.used?'used':perk.left?`${perk.left} left`:'',perk.enroll?'enroll first':'',perk.used?'':ends].filter(Boolean).join(' · '),
+    actions:perk.url?[UI.RowLink(UI.OPEN_GLYPH,`Open the page for ${perk.name}`,perk.url)]:[]});
+}
 export function OpportunityRow(item,{actions=[],extra=[]}={}){
   return UI.RecordRow({title:item.title,meta:[item.source,item.hint?`•••• ${item.hint}`:''].filter(Boolean).join(' · '),
     figure:item.figure||'',detail:item.why,actions,extra});

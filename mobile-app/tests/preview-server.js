@@ -128,6 +128,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 });
 `;
 const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.webmanifest':'application/manifest+json', '.png':'image/png'};
+import {perkDocuments,buyingResearch} from '../../chrome-sidebar/tests/fixtures/perks.js';
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost:8791');
@@ -198,6 +199,11 @@ createServer(async (req, res) => {
     // phone writes one: the reading needs the browser that is on the program's
     // site, so this answers reads only.
     if(url.pathname==='/v1/rewards/programs'||url.pathname==='/v1/rewards/programs/snapshot'){res.end(JSON.stringify({records:[programCatalog,issuerCatalog]}));return;}
+    // What a card gives, as the Worker's own lookup leaves it: one card already
+    // looked up, and one lookup answered when the app asks for the next.
+    if(url.pathname==='/v1/perks'||url.pathname==='/v1/perks/snapshot'){res.end(JSON.stringify({records:perkDocuments(rewards.entries)}));return;}
+    if(url.pathname==='/v1/perks/next'){res.end(JSON.stringify({record:null,remaining:0,added:0}));return;}
+    if(url.pathname===`/v1/ai-connections/${id}/purchase-research`){res.end(JSON.stringify(buyingResearch));return;}
     if(url.pathname==='/v1/rewards'){
       if(req.method==='PUT'){let text='';for await(const data of req)text+=data;const value=JSON.parse(text);if(value.revision!==rewards.revision){res.statusCode=409;res.end('{}');return;}rewards={entries:value.entries,revision:crypto.randomUUID()};}
       res.end(JSON.stringify(rewards));return;

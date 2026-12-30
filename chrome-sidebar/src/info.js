@@ -17,14 +17,14 @@ export function mountInfo(root,{credentials,stores,remote,onOpen=()=>{},onSettin
   const settings=Button('Settings',{variant:'secondary',size:'compact'});settings.addEventListener('click',onSettings);
   $('actions').append(add,retry,settings);retry.hidden=true;settings.hidden=true;
   function render(){
-    const found=findInfo(rows,$('search').value,$('filter').value);
-    $('records').replaceChildren(...(found.length?InfoRows(found,onOpen,copy):[Note(rows.length?'No matching information. Change the search or filter.':'No saved information in the sources available.')]));
+    const found=findInfo(rows,'',$('filter').value);
+    $('records').replaceChildren(...(found.length?InfoRows(found,onOpen,copy):[Note(rows.length?'No matching information. Choose another kind.':'No saved information in the sources available.')]));
   }
   async function copy(row){
     try{await clipboard.writeText(row.value);setStatus($('status'),`Copied ${row.title}`,'success');}
     catch{setStatus($('status'),'Copy failed. Select the number instead.','error');}
   }
-  function clear(){generation++;busy=false;rows=[];capture.clear();$('search').value='';$('coverage').replaceChildren();$('records').replaceChildren();setStatus($('status'),'');}
+  function clear(){generation++;busy=false;rows=[];capture.clear();$('coverage').replaceChildren();$('records').replaceChildren();setStatus($('status'),'');}
   async function refresh(){
     if(busy||!gate.unlocked())return;
     busy=true;retry.disabled=true;const current=++generation;setStatus($('status'),'Loading saved information…','progress');
@@ -39,12 +39,12 @@ export function mountInfo(root,{credentials,stores,remote,onOpen=()=>{},onSettin
     }catch(error){if(current===generation){retry.hidden=false;settings.hidden=false;setStatus($('status'),error.message,'error');}}
     finally{if(current===generation){busy=false;retry.disabled=false;}}
   }
-  $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
+  $('filter').addEventListener('change',render);
   credentials.subscribe?.(()=>{clear();refresh();});
   globalThis.addEventListener?.('online',refresh);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   if(gate.unlocked())refresh();
-  return {refresh,clear,focus:()=>$('search')?.focus()};
+  return {refresh,clear};
 }
 // Open a result inside the existing editor's list, preserving its normal edit,
 // reveal and conflict controls. No private values pass through navigation.

@@ -48,3 +48,16 @@
 .home-group--today .group-title,.home-group--today .home-row > .footnote{color:var(--forest);}
 /* The shared rule is the paper's, and it disappears on the sage. */
 .home-group--today .home-row + .home-row{border-top-color:#173e3726;}
+/* Search sits on the same left edge as the screen it covers (UI-61). The
+   screen stays mounted under its results, so clearing the field returns to
+   whatever was half typed there. */
+.search-everything.travel-wallet{display:grid;gap:8px;padding:var(--section-gap) var(--page-inset) 0;}
+.search-everything .notice:empty{display:none;}
+.search-covered{display:none;}
+/* A perk's name is a sentence and wraps. Padding inside the name, rather than
+   height on its line, keeps what is under it clear of the last line however
+   many there are. */
+.perk-list{display:grid;gap:16px;margin-top:10px;}
+:is(.perk-list,.search-results) .record-name{padding-block:6px;line-height:1.4;}
+.perk-list .record-name{font-weight:500;}
+.search-results:not([hidden]){display:grid;gap:16px;padding-top:4px;}

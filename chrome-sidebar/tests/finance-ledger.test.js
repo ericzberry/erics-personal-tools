@@ -85,7 +85,9 @@ test('the ledger states its date once, and a class line never repeats it',async(
   tool.stop();
 });
 
-test('a portfolio behind the rest of the ledger still says its own date',async()=>{
+test('a portfolio behind the rest of the ledger still says its own date',async t=>{
+  // The fixture's days stay recent whatever day the suite runs on.
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-09-21T12:00:00Z')});
   const document=setup();
   const tool=ledger(document,[portfolio(1,'Eric and Ariana Berry Estate',1),portfolio(2,'Eric Berry',2),
     mark(1,10,'2026-09-20',1668402.54),mark(2,10,'2026-09-18',122666.62)]);

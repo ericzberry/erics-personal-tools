@@ -8,15 +8,16 @@ questions, one tab each, through the shared `Tabs`:
 
 | View | Question | What is under it |
 | --- | --- | --- |
-| **Best card** | Which card should I use? | One purchase, one answer; then **By category**, the card to use for each kind of spending; then **Card rates** |
-| **For you** | What is worth doing? | A short ranked list of opportunities, then **Browse offers** |
+| **Buying** | Where do I buy it, and with which card? | **Find best price** and **Pick a card**;  then **By category**, the card to use for each kind of spending; then **Card rates** |
+| **Perks** | What do my cards and memberships give me? | One sentence per perk, then **Browse offers** |
+| **To do** | What is worth doing? | A short ranked list of opportunities |
 | **Wallet** | What do I actually have? | The cards and programs, what has been read for each, and the ways in |
 | **Points** | What can my points do? | Each balance, what earns into it, and what a point is worth to you |
 
 A tab is in the row only while it has something to answer. A new wallet opens on
-Wallet alone; Best card arrives once any card is known, from the wallet or from
+Wallet alone; Buying and Perks arrive once any card is known, from the wallet or from
 Card rates; Points once a balance has a figure; For you once there is something
-to do or a catalogue to browse. Rewards always opens on Best card when it is
+to do or a catalogue to browse. Rewards always opens on Buying when it is
 there, and on Wallet otherwise — which card to use is the question the tool is
 opened for, so it is never behind a remembered tab. The view's key is still
 `pay`, so `rewards.html?view=pay` and the `cards` and `advisor` aliases land on
@@ -34,7 +35,7 @@ Categories the "Everything else" card already wins at its everyday rate are
 folded into that row.
 
 Every card you hold is compared. A card in the wallet with no earning terms is
-researched by itself when Best card opens — once per card per device, and again
+researched by itself when Buying opens — once per card per device, and again
 a week after an attempt that found nothing — and saved to Card rates under the
 wallet's own name for it, where its terms stay editable. A card research cannot
 settle is named under the list as not compared.
@@ -44,12 +45,33 @@ Their old pages (`cards.html`, `advisor.html`) and their capability ids stay as
 ways in; see [BEST_CARD.md](BEST_CARD.md) and
 [PURCHASE_ADVISOR.md](PURCHASE_ADVISOR.md) for what the view does.
 
-## For you
+## Perks
+
+Everything the wallet's cards and memberships give, one plain sentence each,
+grouped as free money, discounts, lounges, status, memberships and protection.
+`perk-data.js` joins two sources: documents the Worker looks up
+(`tools-api/src/perks.js`, table `perk_documents`), and the wallet's own benefit
+entries, which know what is left and whether a credit is enrolled. A perk both
+have is one line. An entry nobody has looked up gets a sentence built from its
+own fields.
+
+The Worker looks each product up **once a week**, at most one product an hour,
+over live web pages with the latest saved OpenAI connection. A failed lookup
+waits a day and keeps the last good list. Opening Perks asks for anything due at
+once, so a card added today does not wait. Only the product's public name is
+sent: never the account digits, the owner's name or a balance. When a later
+lookup finds new money, discount or lounge perks, one notification says how
+many and nothing else.
+
+Offers tied to the owner's own Amex or Chase login are not public and cannot be
+looked up this way. They still come from reading the issuer's page on a press.
+
+## To do
 
 `rewardOpportunities` in
 [`reward-opportunities.js`](../chrome-sidebar/src/reward-opportunities.js) is
 one deterministic projection over the wallet, the card terms and the
-catalogues, read by For you, Needs attention and (in a later phase) the home
+catalogues, read by To do, Needs attention and (in a later phase) the home
 screen, and written by none of them. Every row is a rule over saved records —
 no model chooses what is relevant — and each carries a stable key, so a row
 resolved on one screen is resolved on every screen.
@@ -253,7 +275,7 @@ program called MileagePlus.
 A program in the registry is not a program you are in, so the wallet no longer
 offers to add every program it knows. A program arrives when you add it, or
 when a reading of its page finds a balance. A program with no figure yet says
-**Balance not read** on its row and is never raised in For you — it has never
+**Balance not read** on its row and is never raised in To do — it has never
 been read, so there is nothing about it to update. Once a reading fills one in,
 the ordinary 30-day rule applies to it like any other balance.
 
@@ -271,7 +293,7 @@ names the entry it would land on, and a press of yours saves it.
 
 An issuer's page also lists the offers it has picked for your cards, and those
 are a catalogue rather than wallet entries: the same press saves them under
-**Browse offers** in For you, beside the other catalogue, and says how many. There is a list per
+**Browse offers** in Perks, beside the other catalogue, and says how many. There is a list per
 card, each on a page of its own, so every offer says which card it is on and
 links back to that card's list; reading them all means a press on each. Nothing there waits
 to be reviewed, because a hundred merchants reviewed one at a time is not a
@@ -339,7 +361,7 @@ equally asks **Which card is this on?** in the review, and the answer is kept
 as a binding so it is never asked for that name again; nothing is filed under
 a guess, because a Platinum's credits under a Blue Cash is worse than credits
 under no card at all. A credit with nothing left is marked used, which takes
-it off For you until the next reading finds the period has turned over. A
+it off To do until the next reading finds the period has turned over. A
 credit whose tracker has never been read says **remaining not read** on its
 row: the allowance is known, what is left of it is not, and Pay counts it only
 once it is.
@@ -349,11 +371,11 @@ brings back what the card gives, and the tracker says how much of it is left.
 A credit read before it has ever been researched is saved with the amount the
 page states.
 
-## Resets and For you
+## Resets and To do
 
 Most card credits are not one-time offers — they come back, and the unused part
 does not carry over. An entry's **Resets** says which calendar period it follows:
-monthly, quarterly, twice a year, or yearly. For you raises a recurring
+monthly, quarterly, twice a year, or yearly. To do raises a recurring
 credit as its period closes, sooner for a shorter period (7 days for monthly,
 14 for quarterly, 30 for twice a year, 45 for yearly), because a monthly credit
 is always within a month of resetting and would otherwise never leave the list.
@@ -362,7 +384,7 @@ A credit whose period follows your account anniversary rather than the calendar
 gets no cadence — only you know the anniversary — so give it an explicit date.
 An explicit expiration always wins over the period the entry would sit in.
 
-For you also raises a passed deadline to check, a benefit that still needs
+To do also raises a passed deadline to check, a benefit that still needs
 activating, and a balance not updated in 30 days. A card itself carries no
 deadline and is never raised. Needs attention shows the rows about something
 closing or waiting to be set up, from the same projection.
@@ -439,9 +461,9 @@ its model through the central task policy
 A perks portal — Morgan Stanley Reserved — publishes a catalogue of offers that
 changes without notice. Those are not wallet entries: they are read off the
 program's own pages and listed under **Browse offers**, one closed line at the
-foot of **For you**, refreshed whenever the owner visits the site. The line is
+foot of **Perks**, refreshed whenever the owner visits the site. The line is
 there only once a catalogue has been read. A catalogue held is not a
-membership held: with no wallet entry saying you are in the program, For you
+membership held: with no wallet entry saying you are in the program, To do
 raises **Check whether … is yours to use** rather than assuming the offers
 are yours.
 They are grouped — what is new, then one closed line per category — because one

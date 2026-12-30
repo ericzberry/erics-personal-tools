@@ -201,7 +201,7 @@ test('naming a card brings back its benefits to review, and saving files them un
  assert.match(group.textContent,/Ride credit/);
  assert.match(group.textContent,/Monthly/);
  assert.equal($('rewards-list').querySelectorAll('details').length,1);
- // A benefit that needs enrolling is what For you is for.
+ // A benefit that needs enrolling is what To do is for.
  assert.equal($('rewards-tabs-foryou-tab').hidden,false);
  assert.match($('rewards-foryou').textContent,/Set up Ride credit/);
  tool.stop();h.restore();
@@ -253,7 +253,7 @@ test('a loose card name asks which card before researching one, and a failed sav
  tool.stop();h.restore();
 });
 
-test('a program’s offers are browsed under For you, with their own search and a category filter',async()=>{
+test('a program’s offers are browsed under Perks, with their own search and a category filter',async()=>{
  const h=harness();
  const catalog={id:'ms-reserved',programId:'ms-reserved',label:'Morgan Stanley Reserved',complete:true,
   listedAt:'2026-09-11T00:00:00.000Z',readAt:'2026-09-11T00:00:00.000Z',
@@ -278,7 +278,7 @@ test('a program’s offers are browsed under For you, with their own search and 
  assert.equal($('programs-status').textContent,'Morgan Stanley Reserved · 2 offers · read 2026-09-11');
  // A catalogue that has been read gives For you something to answer, but
  // the tool opens on Best card, or on Wallet where there is no Best card;
- // the offers themselves wait behind one closed line under For you.
+ // the offers themselves wait behind one closed line under Perks.
  assert.equal($('rewards-tabs-foryou-tab').hidden,false);
  assert.equal($('rewards-tabs-foryou-tab').getAttribute('aria-selected'),'false');
  assert.equal($('rewards-tabs-wallet-tab').getAttribute('aria-selected'),'true');

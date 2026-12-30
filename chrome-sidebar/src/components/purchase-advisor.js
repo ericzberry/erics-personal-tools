@@ -13,8 +13,9 @@ export function AdvisorView({embedded=false}={}){
     Notice('',{id:'advisor-status'}),
     Form([
       field('purchase','What are you buying, and where?','textarea',undefined,{className:'purchase-intake',rows:3,placeholder:'I’m buying a laptop for $2,000'}),
-      ActionGroup([Button('Compare',{id:'advisor-recommend',variant:'primary',type:'submit'})]),
+      ActionGroup([Button('Find best price',{id:'advisor-price',variant:'primary'}),Button('Pick a card',{id:'advisor-recommend',variant:'secondary',type:'submit'})]),
       Notice('',{id:'advisor-purchase-status'}),
+      Stack([],{id:'advisor-buying',className:'advice'}),
       Stack([],{id:'advisor-reading'}),
       Disclosure('Adjust what AI read',[
         field('category','Reward category','select',[{value:'',text:'Not selected'},...options(PURCHASE_CATEGORIES)]),
@@ -28,6 +29,24 @@ export function AdvisorView({embedded=false}={}){
     // The answer that needs no question: the card for each kind of spending.
     Section([Heading('By category',2),Notice('',{id:'advisor-fill-status'}),Stack([],{id:'advisor-standing'})],{id:'advisor-standing-group',hidden:true})
   ],{className:'travel-wallet card-tool advisor-tool'});
+}
+// Where to buy it: the seller that costs least after what the card gives back,
+// then every other seller on the same sum. What might bring one down further —
+// a code, a portal, an offer to add — is said under it and never taken off.
+const costs=option=>[`${money(option.price)} price`,option.shipping?`${money(option.shipping)} shipping`:option.shippingKnown?'':'shipping not stated',
+  option.back?`${money(option.back)} back on ${option.card}`:option.card?`pay with ${option.card}`:''].filter(Boolean).join(' · ');
+const sellerName=option=>option.condition==='new'?option.seller:`${option.seller} (${option.condition})`;
+const sellerRow=(option,title='')=>RecordRow({title:title||sellerName(option),figure:title?'':money(option.net),detail:costs(option),
+  notes:option.note,extra:option.extras.map(text=>Text(text,{className:'advice-condition'})),
+  actions:[RowLink(OPEN_GLYPH,`Open ${option.seller}`,option.url)]});
+export function Buying(plan){
+  const [best,...rest]=plan.options;
+  return [
+    Section([Strong(plan.item||'Best price'),Heading(`${money(best.net)} at ${sellerName(best)}`,3),sellerRow(best,best.back?'After card rewards, before tax':'Before tax')],{className:'advice-best'}),
+    ...(plan.timing?[Text(plan.timing,{className:'advice-condition'})]:[]),
+    ...(plan.alternative?[Text(plan.alternative,{className:'advice-condition'})]:[]),
+    ...(rest.length?[Heading('Other sellers',3),...rest.map(option=>sellerRow(option))]:[])
+  ];
 }
 // One row per kind of spending: the category, the card, and what it earns
 // there as an effective rate down the right edge. A requirement on the bonus

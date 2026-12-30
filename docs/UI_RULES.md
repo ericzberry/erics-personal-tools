@@ -74,13 +74,15 @@ here.
 | **UI-55** | Fields side by side are one family, in every state. A dropdown shows a value, so it is drawn as a field — a text box's weight, inset and height, not a button's — a date or a number stands level with it, and every state is one look for every kind: disabled dimmed to half on its own fill with the ordinary cursor, focus the ring alone, hover the edge alone, touch 44px and 16px. The find field above a record list is the family at the Filter density, drawn by `FindField` in every tool and 16px under a finger like the rest. Only `select.css`, which both hosts load, paints a field or draws the switch. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/ui-rules.test.js` |
 | **UI-56** | Disabled is half, wherever it shows. Every disabled control in either host is dimmed to half with the ordinary cursor, a row's verb paused while its tool saves included — under the pointer, to a finger, on an opened record's line. It is dimmed, not hidden, because it applies again the moment the save lands; only a verb still waiting unseen for the pointer stays at 0. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/ui-rules.test.js` |
 | **UI-58** | The value you came for is the largest thing on its row. A saved number found by searching for its program — a membership, a confirmation code — shows on the result itself at `--saved-value-size`, with Copy at the end of its line, so finding the program is the whole trip. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/info.test.js` |
-| **UI-59** | On the phone, every area is one tap. The six areas and the Settings gear sit in one row that is always on screen, never behind a menu; choosing Info gives its search the keyboard. Stated in full under [From a complaint](#from-a-complaint). | mobile's `tests/tool-navigation.test.js` |
+| **UI-59** | On the phone, every area is one tap. The six areas and the Settings gear sit in one row that is always on screen, never behind a menu; choosing Info gives the search the keyboard. Stated in full under [From a complaint](#from-a-complaint). | mobile's `tests/tool-navigation.test.js` |
 | **UI-61** | One left edge. The header, the area bar, the tabs and every tool in an area start on the same line; a tool in an area adds no inset of its own. Stated in full under [From a complaint](#from-a-complaint). | By eye, at 320px and 390px |
 | **UI-62** | A screen is named once. Where a tab, or the area bar above a lone tool, names the screen, the tool's own page title is not printed again beneath it; a tool mounted inside another's screen keeps its heading. Stated in full under [From a complaint](#from-a-complaint). | By eye |
 | **UI-63** | A field is named once. A find field whose placeholder says what it finds, and a filter whose value says what it shows, carry no caption above them; the label stays for a screen reader. Stated in full under [From a complaint](#from-a-complaint). | By eye |
 | **UI-64** | A tool reads its records again whenever it is opened, so none offers Refresh. Connection settings appears only while there is no connection (UI-37), and a sync action that reaches outside the app — a Drive folder listing aside — is named for what it fetches. Stated in full under [From a complaint](#from-a-complaint). | `tests/attention-tools.test.js`, `tests/finance-sidebar.test.js` |
 | **UI-65** | The serif names a screen and sets a figure. Every heading inside a tool — a group, a hotel, a section of Today — is in the sans of its records, a step heavier. Stated in full under [From a complaint](#from-a-complaint). | By eye |
 | **UI-66** | A standalone extension is still drawn, not left to the browser. Its pages ship no bare checkbox — on/off is a `role="switch"` — and no visible native time or date field; a set of values is a row of chips with their own remove glyph, and an action that does not apply is hidden. Stated in full under [From a complaint](#from-a-complaint). | `focus-mail/tests/popup.test.js` |
+| **UI-67** | One search finds everything, from every screen. The field is above the area's tabs in both hosts and covers every store the owner reads; a new store joins it in the same change, and no collection screen adds a second general search. A stored value is never searchable text. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/search.test.js` |
+| **UI-68** | A benefit is said as what it does for him: “You get $7 a month at Dunkin’”, “You can get into … if you …”. Never a benefit's title with an amount beside it. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/perks.test.js` |
 
 ## Ratcheting
 
@@ -892,3 +894,20 @@ native picker only when clicked. The icon is drawn from `focus-mail/icons/icon.s
 `focus-mail/tests/popup.test.js` holds that the popup has no bare checkbox and
 no visible time field. A new standalone extension is the next case: give it the
 same check.
+
+**UI-67 — one search finds everything.** *Enforced in part.* “It's hard for me
+to use. For example to find a number isn't easy. There should be a search
+function.” Search existed, but only inside Info, and it left out documents,
+cards, benefits and offers, so finding a number meant first knowing which screen
+kept it. The field is now above every screen but Settings. Results stand where
+the screen was, the number is on the row with Copy beside it, and a sealed one
+is behind Show. It is found by what a person calls it, so “known traveler”
+finds Global Entry. Health stays out, because its screen is the one place those
+records are read.
+
+**UI-68 — a benefit is a sentence.** *Enforced.* He asked for “things like
+‘you get $X free at Y store’ or ‘you can get into the X airline lounge if you
+Y’”. The wallet had the same facts as titles, amounts and states, which had to
+be translated before they meant anything. The sentence leads, and under it is
+only what the sentence cannot know: which card, what is left, when it ends, and
+whether it still needs enrolling.

@@ -10,3 +10,5 @@
 .unlocked-tools .area-tab .launcher-label{white-space:nowrap;}
 .unlocked-tools .area-tab[aria-current='page']{background:var(--sage);color:var(--forest);font-weight:600;}
 .unlocked-tools .area-tab:focus-visible{outline:2px solid var(--forest);outline-offset:-2px;}
+/* The phone insets its whole page, so search and the area tabs add nothing. */
+.unlocked-tools .search-everything.travel-wallet,.unlocked-tools .area-workspace>.tabs>.tabs-list{padding-inline:0;}

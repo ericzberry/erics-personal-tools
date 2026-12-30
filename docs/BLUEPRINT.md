@@ -31,7 +31,8 @@ and `grep -r chrome-sidebar tools-api/src` before assuming otherwise.
 
 Both hosts expose Today, Money, Travel, Info, Health and More from `APP_AREAS`
 in `chrome-sidebar/src/capabilities.js`. `components/areas.js` composes the existing
-panels with shared Tabs. `info-data.js`, `info.js` and `components/info.js` provide
+panels with shared Tabs. `search-data.js`, `search.js` and `components/search.js` provide
+the one search above every screen, over every store but Health. `info-data.js`, `info.js` and `components/info.js` provide
 the shared, passkey-gated metadata collection over existing stores; all four new
 modules ship in the mobile build and offline shell. No new record store or schema.
 See [navigation](NAVIGATION.md) for destination ownership and compatibility.
@@ -394,7 +395,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   in `src/restaurants.js`; `restaurants` takes a legacy `{search}` or a v2 `{intent}`; the v2 path runs
   `src/restaurants.js` discovery and then `src/source-fetch.js`, which reads each
   cited source and marks claims supported only where the page says so),
-  `/v1/rewards`, `/v1/rewards/programs[/…]`, `/v1/wallet[/…]`, `/v1/cards[/…]`, `/v1/travel[/…]`, `/v1/trips[/…]`, `/v1/people[/…]`,
+  `/v1/rewards`, `/v1/rewards/programs[/…]`, `/v1/perks[/snapshot|/next]` (`src/perks.js`, table `perk_documents`: the weekly lookup of what each card gives, run by the hourly trigger), `/v1/wallet[/…]`, `/v1/cards[/…]`, `/v1/travel[/…]`, `/v1/trips[/…]`, `/v1/people[/…]`,
   `/v1/finance[/…]`, `/v1/personal[/…]`, `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
   `/v1/push/…`, `/v1/drive/…`, `/v1/calendar/birthdays[/scan]`, `/v1/voice[/scan]`,
   `/v1/storage`, `/v1/backup[/files|/run|/restore]`, `/v1/weather`. `/v1/push/key` is public like the release route,

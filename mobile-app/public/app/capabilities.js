@@ -1,5 +1,7 @@
 import {AreaWorkspace,MoreView} from './shared/components/areas.js';
 import {mountInfo,focusInfoRecord} from './shared/info.js';
+import {mountSearch} from './shared/search.js';
+import {Stack} from './shared/components/ui.js';
 import {mountPeople} from './shared/people.js';
 import {mountTrips} from './shared/trips.js';
 import {mountAttention} from './shared/attention.js';
@@ -50,15 +52,15 @@ const credentials={
   async beforeDisconnect(){const token=await this.get();if(token)await assertNothingPending(deviceCopies,token);},
   get:()=>mobileCredentials.get(),
   set:token=>mobileCredentials.set(token),
-  async remove(){const token=await this.get();if(token)await disconnectStores(deviceCopies,token);subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();await mobileCredentials.remove();}
+  async remove(){const token=await this.get();if(token)await disconnectStores(deviceCopies,token);subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();await mobileCredentials.remove();}
 };
 const openSettings=()=>navigation.show(SETTINGS_SCREEN,{focus:true});
 // Rewards is the one wallet: the cards, the programs, what to pay with and
 // what the points can do. Its Pay view is the purchase advisor over the card
 // terms, the wallet and the catalogues, and the card terms themselves; both
 // are built the first time that view is opened.
-const rewardTool=mountRewards(document.getElementById('capability-rewards'),{scope:'cards',credentials,offline:rewardStore,programs:programStore,cards:cardStore,wallet:walletStore,remote:cloudRequest,onSettings:openSettings,
-  mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards:cardStore,wallet:rewardStore,programs:programStore,remote:cloudRequest,onSettings:openSettings,embedded:true}),
+const rewardTool=mountRewards(document.getElementById('capability-rewards'),{scope:'cards',credentials,offline:rewardStore,programs:programStore,perks:stores.perks,cards:cardStore,wallet:walletStore,remote:cloudRequest,onSettings:openSettings,
+  mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards:cardStore,wallet:rewardStore,programs:programStore,perks:stores.perks,remote:cloudRequest,onSettings:openSettings,embedded:true}),
   mountRates:node=>mountCards(node,{credentials,offline:cardStore,wallet:rewardStore,remote:cloudRequest,purchase:false,heading:false,onChanged:()=>rewardTool.refresh({quiet:true})})});
 const financeTool=mountFinance(document.getElementById('capability-finance'),{credentials,offline:financeStore,remote:cloudRequest,onSettings:openSettings});
 const personalTool=mountPersonal(document.getElementById('capability-personal'),{credentials,offline:personalStore,onSettings:openSettings});
@@ -94,7 +96,7 @@ const aiLibrary=mountLibrary(document.getElementById('capability-ai'),{kind:'ai'
   const token=await credentials.get();if(!token)throw Error('Connect this device above to download saved connection details.');
   const result=await ai.request(token,'/v1/ai-connections');return {value:result.records,message:result.syncMessage};
 }});
-async function connectionChanged(){try{if(await credentials.get())await aiLibrary.refresh();else {aiLibrary.clear();subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();}}catch{aiLibrary.clear();}}
+async function connectionChanged(){try{if(await credentials.get())await aiLibrary.refresh();else {aiLibrary.clear();subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();}}catch{aiLibrary.clear();}}
 const travelTool=mountTravel(document.getElementById('capability-travel'),{credentials,offline:travelStore,showNumbers:true,request:travelStore.request,connectionRoot:document.getElementById('capability-connection'),onConnectionChange:connectionChanged});
 const subscriptionTool=mountSubscriptions(document.getElementById('capability-subscriptions'),{credentials,offline:subscriptionStore,remote:cloudRequest,onSettings:openSettings});
 const attentionTool=mountAttention(document.getElementById('capability-attention'),{credentials,automatic:false,stores:{reminders:reminderStore,rewards:rewardStore,travel:travelStore,personal:personalStore,finance:financeStore,subscriptions:subscriptionStore},onSettings:openSettings,onOpen:(id,recordId,destination=id)=>navigation.show(destination,{focus:true})});
@@ -111,23 +113,30 @@ cloud.open=true;
 cloud.querySelector('summary').hidden=true;
 // Settings is a screen like any tool: the hamburger stays available, and the
 // shell mirrors the chosen screen so it can show its own device settings.
-const infoTool=mountInfo(document.getElementById('capability-info'),{credentials,stores,remote:cloudRequest,onSettings:openSettings,onOpen:async row=>{
-  navigation.show(row.tool,{area:'info',focus:true});
-  const tool={people:peopleTool,personal:personalTool,travel:travelTool,gifts:giftTool,sizes:sizeTool,replacements:replacementTool,rewards:rewardTool}[row.tool];
-  await tool?.refresh?.();if(row.tool==='rewards'){rewardTool.scope('memberships');rewardTool.view('wallet');}
-  focusInfoRecord(document.getElementById(`capability-${row.tool}`),row);
-}});
+const infoTool=mountInfo(document.getElementById('capability-info'),{credentials,stores,remote:cloudRequest,onSettings:openSettings,onOpen:row=>openRecord(row)});
+// A result opens in the tool that keeps it, filtered to it.
+async function openRecord(row,area='info'){
+  navigation.show(row.destination||row.tool,{area,focus:true});
+  if(row.group==='screens')return;
+  const tool={people:peopleTool,personal:personalTool,travel:travelTool,gifts:giftTool,sizes:sizeTool,replacements:replacementTool,rewards:rewardTool,
+    subscriptions:subscriptionTool,trips:tripTool,reminders:reminderTool,finance:financeTool}[row.tool];
+  await tool?.refresh?.();if(row.tool==='rewards'){rewardTool.scope(row.scope||(row.group?'cards':'memberships'));rewardTool.view(row.view||'wallet',row.query);}
+  if(row.tool!=='rewards')focusInfoRecord(document.getElementById(`capability-${row.tool}`),row);
+}
 const moreRoot=document.getElementById('capability-more');moreRoot.replaceChildren(MoreView({mobile:true}));
 for(const item of CAPABILITIES.filter(c=>['restaurants','rankings'].includes(c.id)))moreRoot.querySelector(`#navigate-${item.id}`).addEventListener('click',()=>navigation.show(item.id,{focus:true}));
 const workspace=AreaWorkspace({mobile:true,rootFor:id=>document.getElementById(`capability-${id==='documents'?'travel':id}`),onSelect:id=>navigation.show(id)});
-root.append(workspace);
+const searchBar=Stack([],{id:'capability-search'});
+root.append(searchBar,workspace);
+const searchTool=mountSearch(searchBar,{credentials,stores,content:workspace,
+  onOpen:row=>openRecord(row,['personal','people','travel','sizes','gifts','replacements'].includes(row.tool)&&row.destination!=='documents'?'info':'')});
 function showScreen(screen,{area='',view='',focus=false}={}){
   const settings=screen===SETTINGS_SCREEN;selectedTool=settings?null:screen;
-  connectionRoot.hidden=!settings;workspace.hidden=settings;
+  connectionRoot.hidden=!settings;workspace.hidden=settings;searchBar.hidden=settings;searchTool.clear();
   if(!settings)workspace.show(screen,{area});
   captureRoot.hidden=false;homeRoot.hidden=false;
   if(screen==='home'){home?.refresh();attentionTool.refresh();}
-  if(screen==='info'){infoTool.refresh();if(focus)infoTool.focus();}
+  if(screen==='info'){infoTool.refresh();if(focus)searchTool.focus();}
   if(screen==='people')peopleTool.refresh();
   if(screen==='trips')tripTool.refresh();
   if(screen==='subscriptions')subscriptionTool.refresh();

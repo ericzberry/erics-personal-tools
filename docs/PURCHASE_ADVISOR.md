@@ -1,8 +1,8 @@
 # Purchase advisor
 
-The purchase advisor is the **Best card** view of [Rewards & benefits](REWARDS.md),
+The purchase advisor is the **Buying** view of [Rewards & benefits](REWARDS.md),
 on the extension and the phone. `advisor.html` and the `advisor` capability id
-stay as ways in and open Rewards on Best card. Say what you are buying — `I'm buying
+stay as ways in and open Rewards on Buying. Say what you are buying — `I'm buying
 a laptop from Dell for $2,000`, `uber to the airport`, `groceries` — and
 select Compare. One block answers: the account to pay with, what the purchase
 comes to in rewards today, the lines that make up that figure, and what has to
@@ -129,3 +129,16 @@ The local preview is `chrome-sidebar/tests/advisor-preview.html`; the phone's
 fixture, `mobile-app/tests/preview-server.js`, carries two rated cards, a
 wallet credit at Dell, an issuer offer on the lower-rate card and a reading
 of the description that needs no model.
+
+## Find best price
+
+**Find best price** looks up current prices for the described item
+(`tools-api/src/purchases.js`, task `purchase.research`): sellers, shipping,
+condition, discount codes, shopping-portal rates, and whether a sale or new model
+is due. A seller is kept only when its price came from a page the search opened.
+Only the description is sent; saved people, cards and balances are not.
+
+`buying-data.js` then works out on the device what each price comes to after the
+best card, credit or offer at that seller, and sorts by it, new items first. A
+code or portal rate is shown under the total and never taken off it, because
+nobody has tried it yet. Results are not saved.

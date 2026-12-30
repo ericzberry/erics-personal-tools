@@ -2,6 +2,7 @@ import {travelChanges} from './travel-changes.js';
 import {mountRewards} from './rewards-tool.js';
 import {rewardsOffline} from './rewards-offline.js';
 import {programsOffline} from './program-offline.js';
+import {perksOffline} from './perks-offline.js';
 import {cardsOffline} from './cards-offline.js';
 import {loadRewards} from './rewards-sync.js';
 import {cloudRequest,CONNECTION_KEY} from './cloud-storage.js';
@@ -16,7 +17,7 @@ const offline=rewardsOffline({remote:async(token,path,options)=>{
   if(!options?.method&&storage)return loadRewards(storage,(action,data)=>cloudRequest(token,path,action==='rewards-save'?{method:'PUT',value:data}:{}));
   return cloudRequest(token,path,options);
 }});
-const programs=programsOffline();
+const programs=programsOffline(),perks=perksOffline();
 // The Best card store, so a rate read off a card's own page lands on the card
 // the terms belong to. The wallet touches it only when a reading returns a
 // rate; the same adapter and the same lock serve Best card itself.
@@ -34,9 +35,9 @@ const onSettings=()=>document.getElementById('open-settings')?document.getElemen
 // advisor over the card terms, the wallet and the catalogues, and the card
 // terms themselves without a second purchase box.
 let rates=null;
-export const rewardsTool=mountRewards(root,{scope:'cards',credentials,offline,programs,readPage,cards,wallet,remote:cloudRequest,onChanged:()=>changes.publish(),onSettings,
+export const rewardsTool=mountRewards(root,{scope:'cards',credentials,offline,programs,perks,readPage,cards,wallet,remote:cloudRequest,onChanged:()=>changes.publish(),onSettings,
   // Rates the advisor found for itself show up in Card rates straight away.
-  mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards,wallet:offline,programs,remote:cloudRequest,onSettings,embedded:true,onChanged:()=>{rates?.refresh?.();rewardsTool.refresh({quiet:true});}}),
+  mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards,wallet:offline,programs,perks,remote:cloudRequest,onSettings,embedded:true,onChanged:()=>{rates?.refresh?.();rewardsTool.refresh({quiet:true});}}),
   mountRates:node=>(rates=mountCards(node,{credentials,offline:cards,wallet:offline,remote:cloudRequest,purchase:false,heading:false,onChanged:()=>rewardsTool.refresh({quiet:true})}))});
 // A page opened as `rewards.html?view=pay` — where cards.html and advisor.html
 // now send their readers — opens on that view once the wallet has loaded.

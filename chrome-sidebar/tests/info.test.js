@@ -36,7 +36,9 @@ test('the collection reads existing stores, keeps source failures visible, and f
   await settle(()=>root.querySelectorAll('#info-records .record-row').length===6);
   assert.match(root.querySelector('#info-coverage').textContent,/personal unavailable/);
   assert.equal(root.querySelector('#info-add').hidden,true);
-  root.querySelector('#info-search').value='loro shirt';root.querySelector('#info-search').dispatchEvent(new window.Event('input'));
+  const filter=root.querySelector('#info-filter');
+  for(const option of filter.querySelectorAll('option'))option.toggleAttribute('selected',option.getAttribute('value')==='sizes');
+  filter.dispatchEvent(new window.Event('change'));
   assert.equal(root.querySelectorAll('#info-records .record-row').length,1);assert.equal(requests,7);
   root.querySelector('[aria-label="Open Shirt"]').click();assert.equal(opened.tool,'sizes');assert.equal(opened.id,'size');
 });

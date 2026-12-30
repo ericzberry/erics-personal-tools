@@ -54,6 +54,16 @@
 .info-collection{display:grid;gap:10px;}
 
 .area-workspace .travel-wallet{padding:var(--section-gap) var(--page-inset);}
+/* The area's tabs start on the same line as what is under them, and a tool
+   whose page already insets it adds no second inset of its own. UI-61. */
+.area-workspace>.tabs>.tabs-list{padding-inline:var(--page-inset);}
+.area-workspace .page-body:has(>[id$="-root"]>.travel-wallet){padding:0;}
+/* Tabs directly under tabs sit close to them, and a tool mounted inside a view
+   is already inset by it. */
+.area-workspace .rewards-wallet{padding-top:0;}
+.area-workspace .travel-wallet .travel-wallet{padding-inline:0;}
+/* The tabs above are the way back, so a tool inside an area prints no Back. */
+.area-workspace .tool-heading:has(>.quiet){display:none;}
 /* The tab, or the area bar above a lone tool, already names the screen, so the
    tool's own page title is not printed a second time beneath it. It stays in
    the document for a screen reader, and the title's verbs keep the right edge
