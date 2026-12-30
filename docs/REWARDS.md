@@ -48,7 +48,16 @@ ways in; see [BEST_CARD.md](BEST_CARD.md) and
 ## Perks
 
 Everything the wallet's cards and memberships give, one plain sentence each,
-grouped as free money, discounts, lounges, status, memberships and protection.
+filed by what he is about to spend on: dining, groceries, shopping, travel,
+hotels, gas and rides, streaming, health, tickets, home, anything, and
+protection. A closed category says what its credits come to in a year, the best
+cash back rate in it and how many offers it holds. Inside it, free money leads,
+then cash back, then store offers and discounts. The figure at the top is every
+credit's allowance over a year; rates, offers and lounges are not in it.
+
+Cash back comes from the saved card rates (the best card per kind of spending,
+and each rate a card runs with one merchant). Store offers come from the saved
+catalogues, when they state a figure and have not expired. For the rest,
 `perk-data.js` joins two sources: documents the Worker looks up
 (`tools-api/src/perks.js`, table `perk_documents`), and the wallet's own benefit
 entries, which know what is left and whether a credit is enrolled. A perk both

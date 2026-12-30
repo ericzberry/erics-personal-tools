@@ -1,5 +1,5 @@
 import {usableCatalogs,usableRewards,cancelledCard} from './card-data.js';
-import {RewardsView,RewardGroup,CardBenefits,BalancePanel,readingSummary,OpportunityRow,PerkRow,PointsRow,ValuationForm,REWARDS_VIEWS} from './components/rewards.js';
+import {RewardsView,RewardGroup,CardBenefits,BalancePanel,readingSummary,OpportunityRow,PerkRow,PerkTotal,PointsRow,ValuationForm,REWARDS_VIEWS} from './components/rewards.js';
 import {CardMatches} from './components/cards.js';
 import {RecordRow,RecordGroup,Button,RowAction,RowLink,EDIT_GLYPH,DELETE_GLYPH,DONE_GLYPH,HIDE_GLYPH,SHOW_GLYPH,OPEN_GLYPH,Note,Link,Stack,ActionGroup,MaskedValue,Option,FormField,setStatus} from './components/ui.js';
 import {validateReward,luhnValid,parseCardBenefits,unheldBenefits,CADENCE_LABELS} from './rewards-data.js';
@@ -13,7 +13,8 @@ import {institutionNamed} from './account-sites.js';
 import {aiConnections} from './ai-connection.js';
 import {cardAccounts,accountCoverage,coverageLine,walletGaps,applyBindings,bindingFor} from './wallet-data.js';
 import {rewardOpportunities,resolutionFor} from './reward-opportunities.js';
-import {perkList,perkGroups,perkSubjects,perkDue} from './perk-data.js';
+import {perkCatalog,perkGroups,groupSummary,freeMoney,perkSubjects,perkDue} from './perk-data.js';
+import {formatAmount} from './credit-data.js';
 import {pointsAccounts,valuationFor} from './points-data.js';
 const fields=['kind','name','source','card','value','due','cadence','state','url','notes'];
 // A revealed number returns to its masked form on its own, so an unattended
@@ -60,7 +61,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
   // The wallet's own records: bindings, resolutions, valuations, goals.
   let records=[],expanded=false,valuing='';
   let vaultBusy=false,vaultMessage='',vaultOpen=false,clearSecret=false,revealTimer=null,syncFailed=false;
-  let perkDocuments=[],looking='';
+  let perkDocuments=[],looking='',perksSearched=false;
   let found=[],connectionsFor='';
   let payTool=null,ratesTool=null,requestedView='',requestedQuery='',chosenView=false;
   const connections=aiConnections({load:async token=>(await remote(token,'/v1/ai-connections')).connections,need:'to read a balance off a page or look up a card.'});
@@ -313,12 +314,18 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
   }
   // Everything the wallet's cards and memberships give, as sentences.
   function renderPerks(){
-    const rows=loaded?perkList({entries:live(),documents:perkDocuments}):[];
+    const rows=loaded?perkCatalog({entries:live(),documents:perkDocuments,cards:held,catalogs}):[];
     const offers=programs?usableCatalogs(catalogs,entries).some(catalog=>catalog?.offers?.length):false;
     tabs.show('perks',loaded&&(offers||(!!perks&&(rows.length>0||perkSubjects(live()).length>0))));
-    const groups=perkGroups(rows,$('perks-search').value);
-    $('perks-list').replaceChildren(...(groups.length?groups.map(group=>RecordGroup(group.title,group.rows.map(PerkRow)))
-      :rows.length?[Note('No perk matches.')]:[]));
+    const query=$('perks-search').value.trim(),groups=perkGroups(rows,query),total=freeMoney(rows);
+    // A category stays as the owner left it when the list is drawn again.
+    const open=new Set([...$('perks-list').querySelectorAll('details[open]')].map(node=>node.getAttribute('data-area')));
+    $('perks-total').replaceChildren(...(total&&!query?PerkTotal(formatAmount(total)):[]));
+    $('perks-list').replaceChildren(...(groups.length?groups.map(group=>{
+      const node=RewardGroup({title:group.title,detail:groupSummary(group.rows),open:!!query||(!perksSearched&&open.has(group.key)),children:group.rows.map(PerkRow)});
+      node.setAttribute('data-area',group.key);return node;
+    }):rows.length?[Note('No perk matches.')]:[]));
+    perksSearched=!!query;
     setStatus($('perks-status'),looking,'progress');
     renderTabs();
   }

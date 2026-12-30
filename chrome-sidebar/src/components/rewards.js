@@ -26,6 +26,7 @@ export function RewardsView(){
       {key:'perks',label:'Perks',hidden:true,content:[
         UI.FindField({id:'perks-search',label:'Find a perk',placeholder:'Find a perk'}),
         Notice('',{id:'perks-status'}),
+        Stack([],{id:'perks-total',className:'perk-total'}),
         Stack([],{id:'perks-list',className:'perk-list'}),
         Disclosure('Browse offers',[
           UI.FindField({id:'programs-search',label:'Find an offer',placeholder:'Airline, hotel, merchant…'}),
@@ -277,9 +278,11 @@ const dayLabel=date=>new Date(`${date}T12:00:00`).toLocaleDateString('en-US',{mo
 export function PerkRow(perk){
   const ends=perk.ends&&(perk.days<=45||!perk.cadence)?`${perk.cadence?'resets after':'ends'} ${dayLabel(perk.ends)}`:'';
   return UI.RecordRow({title:perk.sentence,
-    detail:[perk.isNew?'New':'',perk.source,perk.used?'used':perk.left?`${perk.left} left`:'',perk.enroll?'enroll first':'',perk.used?'':ends].filter(Boolean).join(' · '),
+    detail:[perk.isNew?'New':'',perk.source,perk.condition||'',perk.used?'used':perk.left?`${perk.left} left`:'',perk.enroll?(perk.kind==='offer'?'add to card first':'enroll first'):'',perk.used?'':ends].filter(Boolean).join(' · '),
     actions:perk.url?[UI.RowLink(UI.OPEN_GLYPH,`Open the page for ${perk.name}`,perk.url)]:[]});
 }
+// The one figure the list adds up to, with what kind of figure it is (UI-52).
+export const PerkTotal=total=>[UI.Heading(`${total} a year`,3),Note('In card credits, if you use them all')];
 export function OpportunityRow(item,{actions=[],extra=[]}={}){
   return UI.RecordRow({title:item.title,meta:[item.source,item.hint?`•••• ${item.hint}`:''].filter(Boolean).join(' · '),
     figure:item.figure||'',detail:item.why,actions,extra});

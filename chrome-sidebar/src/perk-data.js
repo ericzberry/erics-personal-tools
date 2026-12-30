@@ -12,14 +12,46 @@
 //
 // Nothing here writes, and nothing here is asked of AI: a sentence for a
 // wallet entry nobody has researched is built from the entry's own fields.
-import {usableRewards,walletCards,cardProductName,key} from './card-data.js';
+import {usableRewards,walletCards,cardProductName,key,rewardRules,usableCardRates,usableCatalogs} from './card-data.js';
+import {bestByCategory,offerTerms,offerExpired,offerExpiry} from './purchase-data.js';
+import {offerUrl} from './program-data.js';
 import {CADENCES,rewardWorth,resetDate,calendarDate,httpsOnly} from './rewards-data.js';
 import {formatAmount} from './credit-data.js';
 
 export const PERK_KINDS=Object.freeze(['money','discount','lounge','status','access','protection']);
+// The list is read by what the owner is about to spend on, not by what sort of
+// benefit a thing is: someone ordering dinner wants the credit, the cash back
+// and the discount for dinner in one place.
 export const PERK_GROUPS=Object.freeze([
-  {key:'money',title:'Free money'},{key:'discount',title:'Discounts'},{key:'lounge',title:'Airport lounges'},
-  {key:'status',title:'Status & upgrades'},{key:'access',title:'Included memberships'},{key:'protection',title:'Protection'}]);
+  {key:'dining',title:'Dining & delivery'},{key:'groceries',title:'Groceries'},{key:'shopping',title:'Shopping'},
+  {key:'flights',title:'Travel, flights & lounges'},{key:'hotels',title:'Hotels'},{key:'rides',title:'Gas, rides & rental cars'},
+  {key:'streaming',title:'Streaming & phone'},{key:'health',title:'Health & fitness'},{key:'fun',title:'Tickets & events'},
+  {key:'home',title:'Home & bills'},{key:'any',title:'Anything you buy'},{key:'protection',title:'Insurance & protection'}]);
+export const PERK_AREAS=PERK_GROUPS.map(group=>group.key);
+// Where a thing nobody filed belongs, from its own words. The order settles
+// the words two areas share: a hotel's restaurant credit is dining, an airline
+// card's lounge is flights.
+const AREAS=[
+  ['protection',/\b(insurance|protections?|warranty|coverage|purchase security|evacuation|cancellation|no foreign transaction)\b/i],
+  ['dining',/\b(dining|restaurants?|resy|opentable|dunkin|starbucks|coffee|caf[eé]|doordash|dashpass|grubhub|seamless|uber ?eats|caviar|pizza|burger|grill|kitchen|bakery|wine|food delivery|steakhouse|five guys|cheesecake)\b/i],
+  ['groceries',/\b(grocer(y|ies)|supermarkets?|instacart|whole foods|walmart|costco|sam.?s club|target|bj.?s|wholesale clubs?|gopuff|fresh ?direct)\b/i],
+  ['hotels',/\b(hotels?|resorts?|hilton|marriott|bonvoy|hyatt|ihg|the edit|fine hotels|lodging|airbnb|vrbo|villas?|inns?|suites)\b/i],
+  ['rides',/\b(gas|fuel|ev charging|uber|lyft|rideshare|taxi|transit|parking|tolls?|rental cars?|car rental|hertz|avis|national|emerald club|sixt|alamo|budget|turo|blacklane|ride)\b/i],
+  ['flights',/\b(airlines?|airfare|flights?|lounges?|priority pass|centurion|sky ?club|global entry|tsa|clear|baggage|bags?|airport|jet|delta|united|jetblue|southwest|miles)\b/i],
+  ['streaming',/\b(streaming|disney|hulu|netflix|spotify|apple (tv|music)|peacock|paramount|youtube|audible|siriusxm|digital entertainment|wireless|phone|internet|verizon|at&t|t-mobile|new york times|wall street journal|subscriptions?)\b/i],
+  ['health',/\b(health|fitness|gym|equinox|soulcycle|peloton|oura|wellness|pharmac(y|ies)|drugstores?|cvs|walgreens|spa|vision|dental)\b/i],
+  ['fun',/\b(tickets?|stubhub|concerts?|events?|entertainment|theat(er|re)s?|museums?|sports?|presale|experiences|golf)\b/i],
+  ['home',/\b(home depot|lowe.?s|utilities|furniture|insurance bill|office|software|adobe|indeed|dell|shipping|ups|fedex|staples|home improvement|wayfair)\b/i],
+  ['shopping',/\b(shopping|retail|department stores?|saks|nordstrom|bloomingdale|lululemon|amazon|apparel|clothing|fashion|jewelry|beauty|electronics|best buy|apple|shop|store)\b/i]];
+export function perkArea(...words){
+  const said=words.filter(Boolean).join(' ');
+  return AREAS.find(([,pattern])=>pattern.test(said))?.[0]||'any';
+}
+// A card's own spending categories, in this list's words.
+const SPEND_AREA={Dining:'dining',Groceries:'groceries',Gas:'rides',Travel:'flights',Transit:'rides','Online shopping':'shopping',
+  'Department stores':'shopping',Drugstores:'health',Entertainment:'fun',Other:'any'};
+const SPEND_WORDS={Dining:'on dining',Groceries:'on groceries',Gas:'on gas',Travel:'on travel',Transit:'on transit and rides','Online shopping':'shopping online',
+  'Department stores':'at department stores',Drugstores:'at drugstores',Entertainment:'on entertainment',Other:'on everything else'};
 export const PERK_LIMIT=40;
 export const PERK_SUBJECT_LIMIT=40;
 // How often a product is looked up again, and how soon after an attempt that
@@ -35,7 +67,9 @@ export function validatePerk(input={},now=new Date().toISOString()){
   const name=text(input.name,120),sentence=text(input.sentence,300);
   if(!name||!sentence)return null;
   const amount=input.amount===null||input.amount===undefined||input.amount===''?null:Number(input.amount);
-  return {name,sentence,kind:PERK_KINDS.includes(input.kind)?input.kind:'access',merchant:text(input.merchant,120),
+  const merchant=text(input.merchant,120);
+  return {name,sentence,kind:PERK_KINDS.includes(input.kind)?input.kind:'access',
+    area:PERK_AREAS.includes(input.area)?input.area:perkArea(merchant,name)==='any'?perkArea(sentence):perkArea(merchant,name),merchant,
     amount:Number.isFinite(amount)&&amount>0&&amount<1e6?amount:null,
     cadence:CADENCES.includes(input.cadence)?input.cadence:'',enroll:input.enroll===true,
     ends:calendarDate(input.ends),url:httpsOnly(input.url),firstSeen:stamp(input.firstSeen)||now};
@@ -157,7 +191,7 @@ export function perkList({entries=[],documents=[],now=new Date()}={}){
       const mine=live.filter(entry=>ids.has(entry.card)&&!claimed.has(entry.id)&&sameName(entry.name,perk.name));
       // Two accounts of one card each have their own credit, so each is a row.
       for(const entry of mine)claimed.add(entry.id);
-      const base={id:`${subject.id}:${key(perk.name)}`,...perk,source:holders.length?labelled(holders):subject.name,
+      const base={id:`${subject.id}:${key(perk.name)}`,...validatePerk(perk),source:holders.length?labelled(holders):subject.name,
         // Everything is "new" the first time a product is looked up, so only
         // what a later lookup added is marked.
         settled:!!doc.since&&perk.firstSeen>doc.since};
@@ -170,15 +204,78 @@ export function perkList({entries=[],documents=[],now=new Date()}={}){
     const card=cards.find(other=>other.id===entry.card);
     // A membership that was looked up is said by what it gives.
     if(entry.kind==='membership'&&!entry.card&&documents.some(doc=>doc.id===entry.id&&doc.perks?.length))continue;
-    finish({id:entry.id,name:entry.name,sentence:perkSentence(entry),kind:perkKind(entry),merchant:'',amount:rewardWorth(entry),
+    finish({id:entry.id,name:entry.name,sentence:perkSentence(entry),kind:perkKind(entry),area:entryArea(entry),merchant:'',// The allowance, not what is left of it: `left` says that.
+      amount:rewardWorth({value:entry.value}),
       cadence:entry.cadence,enroll:false,ends:'',url:entry.url,source:card?.name||entry.source,notes:entry.notes},entry);
   }
   return rows.sort((a,b)=>Number(a.used)-Number(b.used)||Number(b.isNew)-Number(a.isNew)||(b.amount||0)-(a.amount||0)||a.sentence.localeCompare(b.sentence));
 }
+const entryArea=entry=>{
+  if(perkKind(entry)==='protection')return 'protection';
+  const own=perkArea(entry.name);
+  return own==='any'?perkArea(entry.value):own;
+};
+// What the cards pay back, as sentences: the best card for each kind of
+// spending, and every reward a card runs with one merchant.
+export function cashBackRows({cards=[],entries=[],today}={}){
+  const rate=(card,value)=>card.unit==='cash'?`${value}% back`:`${value}× points`;
+  const saved=usableCardRates(cards,entries).filter(card=>!card.deleting&&!card.conflict),byId=new Map(saved.map(card=>[card.id,card]));
+  const row=(card,perk)=>({merchant:'',amount:null,cadence:'',url:card.source||'',source:card.name,used:false,left:'',ends:'',days:null,enroll:false,isNew:false,entryId:'',kind:'cashback',...perk});
+  const best=bestByCategory({cards:saved,wallet:entries,...(today?{today}:{})}).map(item=>row(byId.get(item.id),{
+    id:`rate:${item.category}`,name:`${item.category} cash back`,area:SPEND_AREA[item.category]||'any',
+    sentence:`You get ${item.earns} ${SPEND_WORDS[item.category]||`on ${item.category.toLowerCase()}`}`,
+    source:item.also.length?`${item.card} or ${item.also.join(' or ')}`:item.card,condition:item.condition,rate:item.rate}));
+  const merchants=saved.flatMap(card=>{
+    let rules;try{rules=rewardRules(card.rules||'[]');}catch{rules=[];}
+    return rules.filter(rule=>rule.merchant&&rule.active&&!(rule.end&&today&&rule.end<today)).map(rule=>row(card,{
+      id:`rate:${card.id}:${key(rule.merchant)}`,name:`${rule.merchant} cash back`,merchant:rule.merchant,
+      area:perkArea(rule.merchant)==='any'?SPEND_AREA[rule.category]||'any':perkArea(rule.merchant),
+      sentence:`You get ${rate(card,rule.rate)} at ${rule.merchant}`,condition:rule.condition,ends:rule.end||'',
+      rate:card.unit==='cash'?rule.rate:rule.rate*(card.cpp||0)}));
+  });
+  return [...merchants,...best].filter(item=>item.rate>0);
+}
+// The offers on the owner's own cards and programs that state what they pay.
+// One with no figure is still there to browse; it is not free money.
+export function offerRows({catalogs=[],entries=[],now=new Date()}={}){
+  const today=dayOf(now);
+  return usableCatalogs(catalogs,entries).flatMap(catalog=>(catalog?.offers||[]).map(offer=>{
+    const terms=offerTerms(offer.summary);
+    if((terms.back===null&&terms.percent===null)||offerExpired(offer,today))return null;
+    const ends=offerExpiry(offer.dates,offer.summary),area=perkArea(offer.name);
+    const back=`${terms.upTo?'up to ':''}${terms.percent!==null?`${terms.percent}% back`:`${formatAmount(terms.back)} back`}`;
+    return {id:`offer:${catalog.id||catalog.programId}:${offer.key}`,name:offer.name,kind:'offer',area:area==='any'?perkArea(offer.category,offer.summary):area,merchant:offer.name,
+      sentence:`You get ${back} at ${offer.name}${terms.minimum!==null?` if you spend ${formatAmount(terms.minimum)}`:''}${terms.cap!==null?`, up to ${formatAmount(terms.cap)}`:''}`,
+      amount:terms.percent===null&&!terms.upTo?terms.back:null,cadence:'',url:offerUrl(catalog.programId||catalog.id,offer),source:offer.card||catalog.label||'',
+      used:false,left:'',ends,days:ends?Math.round((Date.parse(ends)-Date.parse(today))/DAY):null,
+      enroll:!!offer.card&&offer.badge!=='Added',isNew:false,entryId:'',notes:offer.summary};
+  }).filter(Boolean));
+}
+// One list for the Perks screen: free money first, then what comes back, then
+// discounts, then what opens a door.
+const ORDER=['money','cashback','offer','discount','lounge','status','access','protection'];
+export function perkCatalog({entries=[],documents=[],cards=[],catalogs=[],now=new Date()}={}){
+  const rows=[...perkList({entries,documents,now}),...cashBackRows({cards,entries,today:dayOf(now)}),...offerRows({catalogs,entries,now})];
+  return rows.map((row,at)=>({row,at})).sort((a,b)=>Number(a.row.used)-Number(b.row.used)||ORDER.indexOf(a.row.kind)-ORDER.indexOf(b.row.kind)
+    ||(b.row.rate||0)-(a.row.rate||0)||a.at-b.at).map(({row})=>row);
+}
+// What the credits come to in a year, each at its own reset. Only a credit
+// with a figure and a period counts, so the total is one that can be checked
+// against the rows under it; rates, offers and lounges have no such figure.
+const PER_YEAR={monthly:12,quarterly:4,semiannual:2,annual:1};
+export const freeMoney=(rows=[])=>rows.reduce((total,row)=>total+(row.kind==='money'&&row.amount&&PER_YEAR[row.cadence]?row.amount*PER_YEAR[row.cadence]:0),0);
+// A category at a glance: what its credits come to, and the best rate in it.
+export function groupSummary(rows){
+  const credits=freeMoney(rows),rate=rows.find(row=>row.kind==='cashback'),offers=rows.filter(row=>row.kind==='offer').length;
+  const rest=rows.filter(row=>!['cashback','offer'].includes(row.kind)&&!(row.kind==='money'&&row.amount&&PER_YEAR[row.cadence])).length;
+  return [credits?`${formatAmount(credits)} a year in credits`:'',rate?/get (.*?(?:back|points))/.exec(rate.sentence)?.[1]||'':'',
+    offers?`${offers} offer${offers===1?'':'s'}`:'',rest?`${rest} perk${rest===1?'':'s'}`:''].filter(Boolean).join(' · ');
+}
 const dayOf=now=>`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
 const plain=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const KIND_WORDS={money:'free money credit',cashback:'cash back rate',offer:'offer discount',discount:'discount',lounge:'airport lounge',status:'status upgrade',access:'membership',protection:'insurance'};
 export function perkGroups(rows=[],query=''){
   const terms=plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const hit=row=>{const said=plain([row.sentence,row.name,row.merchant,row.source,row.notes,PERK_GROUPS.find(group=>group.key===row.kind)?.title].join(' '));return terms.every(term=>said.includes(term));};
-  return PERK_GROUPS.map(group=>({...group,rows:rows.filter(row=>row.kind===group.key&&hit(row))})).filter(group=>group.rows.length);
+  const hit=row=>{const said=plain([row.sentence,row.name,row.merchant,row.source,row.notes,KIND_WORDS[row.kind],PERK_GROUPS.find(group=>group.key===row.area)?.title].join(' '));return terms.every(term=>said.includes(term));};
+  return PERK_GROUPS.map(group=>({...group,rows:rows.filter(row=>row.area===group.key&&hit(row))})).filter(group=>group.rows.length);
 }

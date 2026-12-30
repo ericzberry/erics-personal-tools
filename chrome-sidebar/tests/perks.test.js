@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {perkSentence,perkKind,perkSubjects,perkDue,perkList,perkGroups,mergePerks,validatePerks} from '../src/perk-data.js';
+import {perkSentence,perkKind,perkSubjects,perkDue,perkList,perkGroups,mergePerks,validatePerks,perkArea,perkCatalog,freeMoney,groupSummary} from '../src/perk-data.js';
 const id=n=>`00000000-0000-4000-8000-00000000000${n}`;
 const card={id:id(1),kind:'card',name:'Synthetic Platinum (-61007)',source:'Synthetic Bank',value:'5x flights',state:'available',secretHint:'1007'};
 const second={...card,id:id(2),name:'Synthetic Platinum (-72005)',secretHint:'2005'};
@@ -52,5 +52,31 @@ test('a looked-up perk and the wallet entry for it are one line, and each accoun
   assert.equal(rows[1].days,3,'a monthly credit ends with its month');
   assert.equal(rows.some(r=>r.name==='Ended offer'),false);
   assert.equal(rows[1].enroll,false,'the wallet knows it is already enrolled');
-  assert.deepEqual(perkGroups(rows,'uber').map(g=>[g.key,g.rows.length]),[['money',2]]);
+  assert.deepEqual(perkGroups(rows,'uber').map(g=>[g.key,g.rows.length]),[['rides',2]]);
+});
+test('perks are filed by what the owner is spending on',()=>{
+  for(const [words,area] of [['Uber Cash','rides'],['Uber Eats','dining'],['Dunkin credit','dining'],['Whole Foods','groceries'],['Saks credit','shopping'],['Priority Pass lounge','flights'],
+    ['The Edit hotel credit','hotels'],['Digital entertainment credit','streaming'],['Equinox credit','health'],['StubHub credit','fun'],['Dell credit','home'],['Trip cancellation insurance','protection'],['Something else','any']])
+    assert.equal(perkArea(words),area,words);
+  assert.equal(validatePerks([{name:'X',sentence:'You get 5% back at Saks',area:'nonsense'}])[0].area,'shopping');
+  assert.equal(validatePerks([{name:'X',sentence:'You get 5% back at Saks',area:'fun'}])[0].area,'fun');
+});
+test('one category holds the credit, the cash back and the store offers, and the total counts only credits',()=>{
+  const rate={id:id(8),name:'Synthetic Cash',unit:'cash',base:1,cpp:1,source:'https://issuer.example/',checked:'2026-12-01',notes:'',rules:JSON.stringify([
+    {category:'Dining',channel:'Any',merchant:'',rate:4,remaining:null,active:true,condition:'U.S. restaurants',end:''},
+    {category:'Online shopping',channel:'Any',merchant:'Synthetic Pizza',rate:10,remaining:null,active:true,condition:'',end:''}])};
+  const catalogs=[{id:'x',programId:'x',label:'Synthetic Offers',offers:[
+    {key:'a',name:'Synthetic Grill',category:'Dining',summary:'Spend $50 or more, get $10 back',card:'',badge:'',dates:'Expires 12/31/2026'},
+    {key:'b',name:'Old Grill',category:'Dining',summary:'Get $5 back',card:'',badge:'',dates:'Expires 11/01/2026'},
+    {key:'c',name:'Vague Grill',category:'Dining',summary:'Member rates',card:'',badge:'',dates:''}]}];
+  const rows=perkCatalog({entries:[credit(3,'Dunkin credit','$7 per month',{card:'',cadence:'monthly',remaining:'$2'})],cards:[rate],catalogs,now});
+  const dining=perkGroups(rows).find(group=>group.key==='dining');
+  assert.deepEqual(dining.rows.map(row=>row.sentence),['You get $7 a month at Dunkin','You get 10% back at Synthetic Pizza','You get 4% back on dining','You get $10 back at Synthetic Grill if you spend $50']);
+  assert.equal(freeMoney(rows),84);
+  assert.equal(groupSummary(dining.rows),'$84 a year in credits · 10% back · 1 offer');
+});
+test('every perk is in some category, whatever its saved document left out',()=>{
+  const doc={id:card.id,subject:'Synthetic Platinum',kind:'card',since:'2026-12-20T00:00:00.000Z',checkedAt:'2026-12-20T00:00:00.000Z',perks:[{name:'Odd',sentence:'You get something',kind:'money',amount:5,cadence:'monthly'}]};
+  const rows=perkCatalog({entries:[card],documents:[doc],now});
+  assert.equal(perkGroups(rows).reduce((count,group)=>count+group.rows.length,0),rows.length);
 });

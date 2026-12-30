@@ -57,7 +57,8 @@
 /* A perk's name is a sentence and wraps. Padding inside the name, rather than
    height on its line, keeps what is under it clear of the last line however
    many there are. */
-.perk-list{display:grid;gap:16px;margin-top:10px;}
+.perk-list{margin-top:10px;}
+.perk-total:not(:empty){margin-top:14px;}
 :is(.perk-list,.search-results) .record-name{padding-block:6px;line-height:1.4;}
 .perk-list .record-name{font-weight:500;}
 .search-results:not([hidden]){display:grid;gap:16px;padding-top:4px;}
