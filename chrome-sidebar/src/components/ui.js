@@ -260,6 +260,15 @@ export function PageOfferStrip(offers=[],{onSelect=()=>{}}={}){
     return node;
   });
 }
+// The store in front of the owner: the card to use first, what it gives there,
+// and what else is held for it. A reading of the page, not a set of controls,
+// so nothing in it is pressed. Empty and hidden everywhere that is not a store.
+export const StoreAlertBar=()=>Section([],{id:'store-alert',className:'store-alert',hidden:true,'aria-label':'This store'});
+export const StoreAlertView=alert=>[Heading(`Use at ${alert.store}`,2,{className:'store-alert-title'}),
+  ...alert.cards.map(card=>Stack([
+    Stack([Label(card.name),Strong(card.lines[0].what)],{className:'store-alert-card'}),
+    ...[card.lines[0].note,...card.lines.slice(1).map(line=>[line.what,line.note].filter(Boolean).join(' · '))].filter(Boolean).map(line=>Note(line))
+  ],{className:'store-alert-row'}))];
 // Mobile Tools menu: the same icon grid, collapsed behind a hamburger once a
 // tool is open. On the home screen the caller unhides the grid in place.
 // The phone's areas, always on screen as one row: a destination is one tap,

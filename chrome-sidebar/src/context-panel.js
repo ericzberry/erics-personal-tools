@@ -7,6 +7,7 @@ import {loyaltySite} from './loyalty-sites.js';
 import {rewardsTool} from './rewards.js';
 import {openFinanceTool,mountedFinanceTool,openPanelTool} from './capability-links.js';
 import {mountPageStrip} from './page-strip.js';
+import {mountStoreAlert} from './store-alert.js';
 import {mountWritingVoice} from './writing-voice.js';
 const $ = id => document.getElementById(id);
 const extension = !!globalThis.chrome?.tabs;
@@ -20,6 +21,7 @@ function goTo(capability){
   selectCapability(capability);
 }
 const strip=extension?mountPageStrip($('page-offers'),{select:goTo}):null;
+const storeAlert=extension?mountStoreAlert($('store-alert')):null;
 let email = null, identity = '', generation = 0, controller, activeTab, polling = false, working = false;
 // The two things this screen does, each owning its own status, result and Copy.
 const JOBS = {
@@ -81,6 +83,7 @@ async function refresh() {
     // a tab that is not a program's takes the offer away again.
     rewardsTool.site(gmail ? null : loyaltySite(tab?.url));
     strip?.update({url:tab?.url||'',site});
+    storeAlert?.update(tab?.url||'');
     // The draft board follows the draft room, not the whole of ESPN fantasy:
     // outside a draft it is a tool for something that is not happening.
     const draft = url.hostname === 'fantasy.espn.com' && /^\/football\/draft/i.test(url.pathname);

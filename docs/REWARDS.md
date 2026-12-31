@@ -107,6 +107,31 @@ bindings below, point values — are `/v1/wallet`
 [`wallet-offline.js`](../chrome-sidebar/src/wallet-offline.js)), synced and
 kept offline like every other record.
 
+## At a store
+
+With the side panel open, a store in the current tab gets a few lines under the
+header: the card to use there first, what it gives, and up to two more cards
+with something at that store. [`store-data.js`](../chrome-sidebar/src/store-data.js)
+decides it, [`store-alert.js`](../chrome-sidebar/src/store-alert.js) follows the
+tab, and [`store-directory.js`](../chrome-sidebar/src/store-directory.js) lists
+known stores.
+
+- It uses the tab's address and the records saved on this device. It reads no
+  page, asks no model and makes no request.
+- A site is a store when the directory has it, or when its name is exactly one
+  on a saved offer, rate or perk. Issuers' sites, and parts of a site where
+  nothing is sold, are not stores.
+- Names match whole, stricter than Best card: nobody asked, so a near miss would
+  be both an interruption and wrong.
+- A credit with money left comes first, then the best return: a card's rate plus
+  an offer already on it. An offer with a minimum counts as its share of that
+  minimum. An offer not added, a benefit not enrolled and a credit whose tracker
+  was not read this period are said and move no card up.
+- A figure read before the credit's period began is not shown as left.
+- A bonus for another kind of spending or through a booking portal is left out;
+  any other condition is printed. A card the store refuses is left out.
+- Nothing of a canceled card appears.
+
 ## Updating the cards
 
 **Update cards**, in the sidebar's title line, works through every open Amex and

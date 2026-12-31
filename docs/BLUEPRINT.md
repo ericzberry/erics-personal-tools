@@ -113,7 +113,9 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   `page-offers.js` (which capabilities have something for the page in front of
   the owner — one entry per source, and no page is read to answer it) and
   `page-strip.js` (the controller for the row under the header that offers
-  them; `context-panel.js` hands it the tab it already watches).
+  them; `context-panel.js` hands it the tab it already watches). `store-alert.js`
+  is handed the same address and shows the card to use at a store, decided by
+  `store-data.js` over `store-directory.js` and the saved records.
 - **Home screen** — `home.js` with `components/home.{js,css}`: what both hosts
   open on — today's weather where the owner is, today's birthdays, the
   fortnight behind them, and the credits worth using before the quarter
