@@ -1,17 +1,18 @@
-import {usableCatalogs,usableRewards,cancelledCard} from './card-data.js';
+import {usableCatalogs,usableRewards,cancelledCard,cardDigits} from './card-data.js';
+import {offerExpired} from './purchase-data.js';
 import {RewardsView,RewardGroup,CardBenefits,BalancePanel,readingSummary,OpportunityRow,PerkRow,PerkTotal,PointsRow,ValuationForm,REWARDS_VIEWS} from './components/rewards.js';
 import {CardMatches} from './components/cards.js';
 import {RecordRow,RecordGroup,Button,RowAction,RowLink,EDIT_GLYPH,DELETE_GLYPH,DONE_GLYPH,HIDE_GLYPH,SHOW_GLYPH,OPEN_GLYPH,Note,Link,Stack,ActionGroup,MaskedValue,Option,FormField,setStatus} from './components/ui.js';
 import {validateReward,luhnValid,parseCardBenefits,unheldBenefits,CADENCE_LABELS} from './rewards-data.js';
 import {sharedVault,sealSecret} from './secret-vault.js';
-import {catalogOffers,catalogGroups,catalogCategories,offerUrl,rewardProgram,parseOfferReading,validateProgramCatalog,MAX_CATALOG_BYTES,READ_TEXT} from './program-data.js';
+import {catalogOffers,catalogGroups,catalogCategories,offerUrl,rewardProgram,offerKey,programPath,parseOfferReading,validateProgramCatalog,MAX_CATALOG_BYTES,READ_TEXT} from './program-data.js';
 import {parseBalanceReading,matchBalances,balanceRecord,programName,programShort,walletRun,isLoyaltyReward,WALLET_RUNS,UNREAD_BALANCE} from './balance-data.js';
 import {parseCreditReading,parseBenefitReading,matchCredits,creditRecord,benefitRecord} from './credit-data.js';
 import {parseRateReading,matchRates,rateCards,rateCardRecord} from './rate-data.js';
-import {loyaltySitePrograms,loyaltyProgramNamed} from './loyalty-sites.js';
+import {loyaltySitePrograms,loyaltyProgramById,loyaltyProgramNamed} from './loyalty-sites.js';
 import {institutionNamed} from './account-sites.js';
 import {aiConnections} from './ai-connection.js';
-import {cardAccounts,accountCoverage,coverageLine,walletGaps,applyBindings,bindingFor} from './wallet-data.js';
+import {matchAccount,cardAccounts,accountCoverage,coverageLine,walletGaps,applyBindings,bindingFor} from './wallet-data.js';
 import {rewardOpportunities,resolutionFor} from './reward-opportunities.js';
 import {perkCatalog,perkGroups,groupSummary,freeMoney,perkSubjects,perkDue} from './perk-data.js';
 import {formatAmount} from './credit-data.js';
@@ -35,6 +36,8 @@ const reason=error=>error?.name==='NotAllowedError'||error?.name==='AbortError'
 // `readPage` is the host's ability to read the tab the owner is looking at. The
 // sidebar sits beside that tab and supplies it; a full tab and the phone have
 // no such page, so they pass nothing and the balance panel never appears.
+// `updateCards` is the host's ability to open the issuers' pages and bring
+// every card up to date in one press; the sidebar has it for the same reason.
 // `cards` is the Best card store: the terms a card earns on. With it the Pay
 // view is mounted — the purchase advisor and the card terms it rests on —
 // and coverage can say which cards have no rates.
@@ -43,7 +46,7 @@ const reason=error=>error?.name==='NotAllowedError'||error?.name==='AbortError'
 // Without it those choices are asked again each time and nothing else changes.
 // `mountPay` and `mountRates` build the Pay view's two tools on first use;
 // the host supplies them so a harness without those tools mounts none.
-export function mountRewards(root,{credentials,offline,remote=null,programs=null,perks=null,readPage=null,cards=null,wallet=null,mountPay=null,mountRates=null,adapter=null,onSettings=()=>{},onChanged=()=>{},scope='all',vault=sharedVault()}){
+export function mountRewards(root,{credentials,offline,remote=null,programs=null,perks=null,readPage=null,updateCards=null,cards=null,wallet=null,mountPay=null,mountRates=null,adapter=null,onSettings=()=>{},onChanged=()=>{},scope='all',vault=sharedVault()}){
   root.replaceChildren(RewardsView());
   const $=id=>root.querySelector(`#${id}`);
   let entries=[],editing=null,busy=false,loaded=false,activeToken='',generation=0;
@@ -63,6 +66,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
   let vaultBusy=false,vaultMessage='',vaultOpen=false,clearSecret=false,revealTimer=null,syncFailed=false;
   let perkDocuments=[],looking='',perksSearched=false;
   let found=[],connectionsFor='';
+  let updating=null,updatingNote='';
   let payTool=null,ratesTool=null,requestedView='',requestedQuery='',chosenView=false;
   const connections=aiConnections({load:async token=>(await remote(token,'/v1/ai-connections')).connections,need:'to read a balance off a page or look up a card.'});
   const revealed=new Map();
@@ -638,6 +642,78 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
       return true;
     }catch(error){balanceStatus(reason(error),'error');return false;}
   }
+  // Every card the owner holds at an issuer this can work with, brought up to
+  // date in one press: what is left of its credits read, its offers listed, and
+  // the ones not on it yet added. Whatever finishes is kept as it finishes.
+  function updateAction(){
+    if(!updateCards||!remote||scope==='memberships'||!usableRewards(entries).some(entry=>entry.kind==='card'&&!entry.deleting))return [];
+    if(updating){const stop=Button('Stop',{variant:'secondary',size:'compact',disabled:updating.signal.aborted});stop.addEventListener('click',()=>{updating?.abort();updateNote('Stopping…','progress');render();});return [stop];}
+    return [action('Update cards',runUpdate,'primary')];
+  }
+  const updateNote=(text,tone='')=>setStatus($('rewards-update-status'),text,tone);
+  async function runUpdate(){
+    if(updating||busy||!loaded)return;
+    updating=new AbortController();const {signal}=updating;let credited=0,unmatched=0;
+    render();updateNote('Opening your cards…','progress');
+    try{
+      const token=await credentials.get();
+      if(!token)throw Error('Open Settings to connect this device.');
+      const nameOf=card=>`${card.name} •••• ${card.digits}`;
+      const results=await updateCards({entries:live(),signal,onProgress:text=>{if(!signal.aborted)updateNote(text,'progress');},
+        // A card's whole list was on the page, so it replaces that card's list
+        // and leaves every other card's alone.
+        onOffers:async({issuer,card,url,offers})=>{
+          const value=validateProgramCatalog({programId:issuer.program,complete:false,cards:[card.digits],
+            offers:[...offers,...addedBefore(issuer,card,offers)].map(offer=>({key:offerKey(nameOf(card),offer.name,offer.summary),name:offer.name,summary:offer.summary,
+              dates:offer.dates,card:nameOf(card),badge:offer.added?'Added':'',path:programPath(issuer.program,url)}))});
+          await remote(token,`/v1/rewards/programs/${issuer.program}`,{method:'PUT',value,maxBytes:MAX_CATALOG_BYTES});
+        },
+        // Only a tracker that lands on one saved credit of this very card is
+        // filled in here. Anything less certain is left for the owner's own
+        // reading of that page, which asks.
+        onText:async({issuer,card,text})=>{
+          const programs=loyaltySitePrograms(loyaltyProgramById(issuer.site)),[first]=programs;
+          const result=await remote(token,`/v1/ai-connections/${await connections.id(token)}/balance-intake`,{method:'POST',timeoutMs:130000,
+            value:{text,program:first.label,source:first.source,unit:first.unit,programs:programs.map(entry=>({program:entry.label,source:entry.source,unit:entry.unit}))}});
+          const {account}=matchAccount(nameOf(card),cardAccounts(live(),held),records,{adapter:issuer.site});
+          const holder=account?.entry||null;
+          const read=parseCreditReading(result,first.source).map(row=>({...row,card:nameOf(card)}));
+          // Matched against this card's own credits, so two cards with a credit
+          // of one name can never swap figures.
+          const mine=holder?live().filter(entry=>entry.id===holder.id||entry.card===holder.id):[];
+          for(const row of matchCredits(read,mine)){
+            if(!row.match||row.confidence==='low'){unmatched++;continue;}
+            if(signal.aborted||token!==await credentials.get())return;
+            const kept=entries.find(entry=>entry.id===row.match.id);
+            if(kept&&await save({...creditRecord(row,kept,holder),id:kept.id,revision:kept.revision??null}))credited++;
+          }
+        }});
+      await loadPrograms();
+      const added=results.filter(result=>result.added).map(result=>`${result.added} ${result.label}`);
+      const total=results.reduce((sum,result)=>sum+result.added,0);
+      const left=results.filter(result=>result.left&&result.status==='done').map(result=>`${result.left} ${result.label} offers still to add.`);
+      const unread=results.some(result=>result.status==='done'&&result.unread);
+      const trouble=results.filter(result=>result.status!=='done');
+      updateNote([
+        total?`Added ${added.join(' and ')} offer${total===1?'':'s'}.`:results.some(result=>result.cards)?'No new offers added.':'',
+        credited?`Updated ${credited} credit${credited===1?'':'s'}.`:'',...left,
+        unmatched?`${unmatched} credit${unmatched===1?'':'s'} not matched to your wallet.`:'',
+        unread?'Some credits could not be read.':'',
+        ...(signal.aborted?['Stopped.']:trouble.map(result=>result.message)),
+        results.length?'':'No Amex or Chase card in your wallet.'
+      ].filter(Boolean).join(' '),trouble.length||!results.length?'alert':'success');
+      onChanged();
+    }catch(error){updateNote(reason(error),'error');}
+    finally{updating=null;render();}
+  }
+  // An offer already on an Amex card leaves the list it was added from, so the
+  // ones this put on stay in the catalogue until they end.
+  function addedBefore(issuer,card,offers){
+    const today=new Date().toISOString().slice(0,10),now=new Set(offers.map(offer=>offerKey('',offer.name,offer.summary)));
+    if(issuer.id!=='amex')return [];
+    return (catalogs.find(catalog=>(catalog.programId||catalog.id)===issuer.program)?.offers||[]).filter(offer=>offer.badge==='Added'
+      &&cardDigits(offer.card)===card.digits.slice(-4)&&!now.has(offerKey('',offer.name,offer.summary))&&!offerExpired(offer,today)).map(offer=>({...offer,added:true}));
+  }
   function startCard(){$('reward-card-intake').open=true;$('reward-card-name').focus();}
   // A balance is one line: the program on the left, the figure at the end of
   // it. The program is named by its brand and nothing else — "United", not
@@ -779,7 +855,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     // The wallet syncs on its own, so the title carries no Refresh. A wallet
     // that never loaded is the one case with something to press.
     $('wallet-actions').replaceChildren();
-    $('rewards-connection').replaceChildren(...(loaded?[]:[connectAction()]));
+    $('rewards-connection').replaceChildren(...(loaded?updateAction():[connectAction()]));
     for(const node of $('balance-panel').querySelectorAll('button'))node.disabled=busy||!loaded;
     renderCoverage();renderPoints();renderForYou();renderPerks();
   }
@@ -800,7 +876,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     await connectionList();await Promise.all([loadPrograms(),loadPerks()]);
     settleView();
   }
-  function clear(){generation++;entries=[];editing=null;loaded=false;activeToken='';connectionsFor='';found=[];catalogs=[];perkDocuments=[];balances=null;credits=null;rates=null;benefits=null;held=[];records=[];expanded=false;valuing='';chosenView=false;connections.forget();forget();vault.lock();clearForm();discardFound();status('Open Settings to connect this device.');payTool?.clear?.();ratesTool?.clear?.();render();renderVault();renderPrograms();renderBalances();tabs.select('wallet');}
+  function clear(){updating?.abort();generation++;entries=[];editing=null;loaded=false;activeToken='';connectionsFor='';found=[];catalogs=[];perkDocuments=[];balances=null;credits=null;rates=null;benefits=null;held=[];records=[];expanded=false;valuing='';chosenView=false;connections.forget();forget();vault.lock();clearForm();discardFound();status('Open Settings to connect this device.');payTool?.clear?.();ratesTool?.clear?.();render();renderVault();renderPrograms();renderBalances();tabs.select('wallet');}
   // Whether a connection exists at all is the only thing worth saying, and it
   // is checked once per connected device rather than on every automatic sync.
   async function connectionList(){
@@ -992,5 +1068,5 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
       site=program||null;balances=null;credits=null;rates=null;benefits=null;
       renderBalances();
     },
-    stop(){clearInterval(watch);clearInterval(retry);clearTimeout(revealTimer);}};
+    stop(){updating?.abort();clearInterval(watch);clearInterval(retry);clearTimeout(revealTimer);}};
 }

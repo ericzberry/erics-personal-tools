@@ -39,6 +39,10 @@ is scrolled, so a reading adds and updates and never retires: scroll, press
 again, and what was further down joins what was already saved. At most
 `OFFER_READ_LIMIT` (100) offers come back from one press.
 
+The exception is **Update cards**, which reads a card's whole list from the page
+without a model and may retire that card's offers; see
+[REWARDS.md](REWARDS.md#updating-the-cards).
+
 ### One list per card
 
 An issuer runs a different set of offers on each card, on a page of its own —

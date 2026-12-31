@@ -11,6 +11,7 @@ import {readOpenAccountPage} from './finance-page-read.js';
 import {walletOffline} from './wallet-offline.js';
 import {mountPurchaseAdvisor} from './purchase-advisor.js';
 import {mountCards} from './cards.js';
+import {updateCards} from './card-update.js';
 const storage=globalThis.chrome?.storage?.local;
 const credentials={get:async()=>storage?(await storage.get(CONNECTION_KEY))[CONNECTION_KEY]?.token||'':''};
 const offline=rewardsOffline({remote:async(token,path,options)=>{
@@ -35,7 +36,7 @@ const onSettings=()=>document.getElementById('open-settings')?document.getElemen
 // advisor over the card terms, the wallet and the catalogues, and the card
 // terms themselves without a second purchase box.
 let rates=null;
-export const rewardsTool=mountRewards(root,{scope:'cards',credentials,offline,programs,perks,readPage,cards,wallet,remote:cloudRequest,onChanged:()=>changes.publish(),onSettings,
+export const rewardsTool=mountRewards(root,{scope:'cards',credentials,offline,programs,perks,readPage,updateCards:readPage?updateCards:null,cards,wallet,remote:cloudRequest,onChanged:()=>changes.publish(),onSettings,
   // Rates the advisor found for itself show up in Card rates straight away.
   mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards,wallet:offline,programs,perks,remote:cloudRequest,onSettings,embedded:true,onChanged:()=>{rates?.refresh?.();rewardsTool.refresh({quiet:true});}}),
   mountRates:node=>(rates=mountCards(node,{credentials,offline:cards,wallet:offline,remote:cloudRequest,purchase:false,heading:false,onChanged:()=>rewardsTool.refresh({quiet:true})}))});

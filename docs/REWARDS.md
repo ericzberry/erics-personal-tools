@@ -107,6 +107,41 @@ bindings below, point values — are `/v1/wallet`
 [`wallet-offline.js`](../chrome-sidebar/src/wallet-offline.js)), synced and
 kept offline like every other record.
 
+## Updating the cards
+
+**Update cards**, in the sidebar's title line, works through every open Amex and
+Chase card in one press: it reads what is left of each card's credits, lists the
+card's offers and adds the ones not on it yet. It runs in a tab it opens in
+front of the owner, over the session already there, and closes the tab when it
+is done. Pressing it is the permission; nothing runs on a timer.
+[`card-update.js`](../chrome-sidebar/src/card-update.js) decides the order and
+pace, and [`issuer-page.js`](../chrome-sidebar/src/issuer-page.js) is the one
+function that runs in the page.
+
+- It never signs in or types. A site that wants a sign-in is named, and its tab
+  is left open.
+- It follows only the links named in the code, and presses only the add control
+  of an offer. It does not enroll in benefits, buy, redeem or move anything.
+- Reading or adding names a card by its digits and is refused unless the page
+  shows that card selected. A card the issuer or the wallet calls canceled is
+  never chosen, and nothing is read before a choice, because Amex can open on
+  one. Bank accounts are left alone.
+- Amex gets at most `AMEX_ADD_LIMIT` (15) offers a run over all its cards,
+  counting attempts that did not save: likely stores first, then what ends
+  soonest. Adding quickly made Amex show errors and sign the owner out.
+- Only a saved offer counts: on Amex the page's own count has to rise, and on
+  Chase the list is opened again and read. The first error, or the first Amex
+  offer that does not save, ends that issuer's turn without a retry.
+- Offers are read from the page itself with no model, and replace that one
+  card's list in the catalogue (`cards` in `validateProgramCatalog`). Offers
+  added to an Amex card before this feature are not listed.
+- The benefits page's text goes to `balance-intake`. A credit is filled in only
+  where it matches one saved credit on that same card; the rest are counted and
+  left to **Read this page**.
+
+The issuers' pages are nobody's contract. When one changes, the run stops and
+says what it could not find.
+
 ## Wallet
 
 **Update wallet** leads the view once a card is held: one line per card

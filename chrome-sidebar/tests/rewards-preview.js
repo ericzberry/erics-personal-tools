@@ -117,6 +117,12 @@ for (const [label, entries, catalogs, terms = []] of STATES) {
   const cards = recordStore(terms), wallet = recordStore([]), offline = store(entries);
   const remote = async (token, path) => path === '/v1/ai-connections' ? {connections: []} : {};
   const tool = mountRewards(panel, {credentials, offline, programs: store(catalogs), cards, wallet, remote,
+    // Runs at a readable pace and ends the way a real run can.
+    updateCards: async ({onProgress, signal}) => {
+      for (let i = 1; i <= 9 && !signal.aborted; i++) {onProgress(`Adding offers to Synthetic Platinum Card · ${i} of 9`); await new Promise(done => setTimeout(done, 1000));}
+      return [{label: 'Amex', status: 'done', message: '', added: 9, left: 61, cards: 2, unread: 0},
+        {label: 'Chase', status: 'signin', message: 'Sign in to Chase, then press Update cards again.', added: 0, left: 0, cards: 0, unread: 0}];
+    },
     mountPay: node => mountPurchaseAdvisor(node, {credentials, cards, wallet: offline, programs: store(catalogs), remote, embedded: true}),
     mountRates: node => mountCards(node, {credentials, offline: cards, wallet: offline, remote, purchase: false, heading: false}),
     vault: {idleMs: 9e5, available: () => true, unlocked: () => true, touch() {}, lock() {},

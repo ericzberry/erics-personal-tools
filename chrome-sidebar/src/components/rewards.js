@@ -13,6 +13,9 @@ export const REWARDS_VIEWS=Object.freeze(['pay','perks','foryou','wallet','point
 export function RewardsView(){
   const field=(key,label,kind='text',options,placeholder)=>UI.FormField({id:`reward-${key}`,label,kind,options,placeholder});
   return Stack([ToolTitle('Rewards & benefits',{actionsId:'rewards-connection',statusId:'rewards-status'}),
+    // What updating the cards is doing, apart from the wallet's own status,
+    // which every sync in the meantime clears.
+    Notice('',{id:'rewards-update-status'}),
     Tabs({id:'rewards-tabs',label:'Rewards',items:[
       // Where to buy and which card to use: the best card for each kind of spending, then one
       // purchase and one answer, with the card terms it rests on behind one

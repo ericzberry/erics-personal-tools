@@ -12,6 +12,8 @@
 // program publishes; a wallet entry is the owner's own note about what they
 // hold, and nothing here writes one.
 
+import {cardDigits} from './card-data.js';
+
 export const MAX_OFFERS = 500;
 export const FIELD_MAX = {name: 200, category: 60, summary: 400, badge: 40, dates: 80, card: 120, path: 500};
 // A catalogue is one document, and a large program's is several times the 64 KB
@@ -236,6 +238,9 @@ export function validateProgramCatalog(input = {}, now = new Date().toISOString(
     label: program.label,
     source: program.source,
     complete: input.complete === true,
+    // The accounts, by the digits an issuer prints, whose whole list this
+    // reading saw. It may retire those cards' offers and nobody else's.
+    ...(Array.isArray(input.cards) && input.cards.length ? {cards: input.cards.map(card => String(card).replace(/\D/g, '').slice(-4)).filter(card => card.length === 4).slice(0, 20)} : {}),
     offers: offers.map(offer => ({...offer, firstSeenAt: offer.firstSeenAt || readAt})),
     readAt,
     updatedAt: now
@@ -256,11 +261,12 @@ export function mergeCatalog(previous, next) {
     before.delete(offer.key);
     return {...offer, firstSeenAt: older?.firstSeenAt || offer.firstSeenAt};
   });
-  const kept = next.complete ? [] : [...before.values()];
+  const {cards: whole = [], ...reading} = next;
+  const kept = next.complete ? [] : [...before.values()].filter(offer => !whole.includes(cardDigits(offer.card)));
   if (merged.length + kept.length > MAX_OFFERS)
     throw Error(`This catalogue exceeds ${MAX_OFFERS} offers. No offers were discarded; narrow the catalogue before retrying.`);
   return {
-    ...next,
+    ...reading,
     offers: [...merged, ...kept],
     // A catalogue stays complete once a complete reading has filled it: a later
     // partial reading refreshes part of it without making the whole unknown.
