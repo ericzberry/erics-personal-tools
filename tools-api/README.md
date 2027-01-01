@@ -29,7 +29,7 @@ Bodies are limited to 64 KB, SQL uses bound parameters, responses disable cachin
 2. Copy `wrangler.example.jsonc` to ignored `wrangler.jsonc` and set the existing database ID/account ID. Do not create another database.
 3. `npx wrangler d1 execute erics-personal-tools --remote --file=schema.sql` adds the table without dropping legacy data.
 4. Set secrets with `npx wrangler secret put API_TOKEN` and `npx wrangler secret put SETTINGS_ENCRYPTION_KEY`. The first is a random access token of at least 32 characters; the second is 64 hex characters from 32 cryptographically random bytes. Do not change the encryption secret without decrypting/re-encrypting existing records first.
-5. `npm test`, then `npm run deploy`.
+5. `npm test`, then `npm run deploy`. It first runs `scripts/check-config.mjs`, which stops the deploy if `wrangler.jsonc` lacks anything in the template; running `npx wrangler deploy` directly skips that check.
 6. In `../chrome-sidebar`, run tests, `npm run build`, reload the unpacked extension and open Options.
 
 The access token for this installation is in the ignored `.env.extension-token` file; the encryption key is in ignored `.env.settings-encryption-key`. Both are owner-readable only and excluded from extension builds. Retain the encryption key securely to preserve access to saved settings; do not paste it into the extension. Local emulator test secrets belong in ignored `.dev.vars`.
