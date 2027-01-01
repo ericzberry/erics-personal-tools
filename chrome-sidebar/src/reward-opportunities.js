@@ -70,7 +70,7 @@ export function rewardOpportunities({entries=[],cards=[],catalogs=[],resolutions
     // read. A benefit with no money in it has no figure.
     const money=worth===null?'':entry.remaining?`${entry.remaining} left`:`${formatAmount(worth)} allowance`;
     const source=sourceOf(entry,live),period=deadline||'';
-    const base={recordId:entry.id,source,entry,deadline,days,figure:money,url:entry.url||''};
+    const base={recordId:entry.id,source,hint:cardOf(entry,live)?.secretHint||'',entry,deadline,days,figure:money,url:entry.url||''};
     if(entry.state==='activation'){
       // Access the card already includes and nobody has switched on. A
       // membership or a protection is as useful as a credit here, and its

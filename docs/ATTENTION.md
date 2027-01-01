@@ -10,7 +10,19 @@ a reminder, changing a date or resolving a conflict happens in the owning tool.
 next-actions rules, travel and personal document expirations within 90 days,
 finance snapshots at least 90 days old, and subscription reviews / renewal dates.
 Source conflicts are explicit review items; pending deletions are excluded. Items
-with dates sort before undated reviews. Each action opens the owning tool.
+with dates sort before undated reviews.
+
+A row says what to do and where it comes from: a benefit names its card, and a
+stale portfolio reads "Update net worth for …" rather than a bare name. Pressing
+a row opens it in place (`attention-detail.js`): for a benefit, what it gives and
+how to use it in the words of the looked-up perk (`/v1/perks`), or the wallet's
+own where nothing was looked up, then what is included, what is left, its notes
+and its website; for a portfolio, each figure's date, oldest first; for a
+subscription, its last charge. **Show in …** goes to the owning tool, and for a
+benefit to that record in the wallet. The perks and the wallet's answers (`/v1/wallet`)
+are context, not sources: a row answered *Not useful* in Rewards is gone here too,
+and failing to read either hides nothing and reports no missing source.
+
 The whole view uses the shared passkey gate; it never opens sealed document values
 or account numbers. `attention.js` reads the six offline stores independently and
 shows coverage and failures. Unavailable data never means "nothing needs attention".

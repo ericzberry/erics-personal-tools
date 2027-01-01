@@ -61,11 +61,16 @@ export function openSubscriptionsTool(){
 export function openAttentionTool(){
   const root=document.getElementById('attention-tool');
   if(!root)return null;
-  attention??=import('./attention-page.js').then(({mountExtensionAttention})=>mountExtensionAttention(root,{automatic:false,onSettings:()=>document.getElementById('open-settings')?.click(),onOpen:async(id,recordId,destination=id)=>{
+  attention??=import('./attention-page.js').then(({mountExtensionAttention})=>mountExtensionAttention(root,{automatic:false,onSettings:()=>document.getElementById('open-settings')?.click(),onOpen:async(id,recordId,destination=id,{query='',scope='cards'}={})=>{
     // Everything attention can point at lives in the panel, so going there is
     // selecting it here rather than opening a tab beside the page it is about.
     const item=CAPABILITIES.find(c=>c.id===id);
-    if(PANEL_TOOLS[id]||item&&!item.href){
+    // Rewards mounts with the panel rather than through PANEL_TOOLS, and opens
+    // on the record the row was about.
+    if(id==='rewards'){
+      const [{selectCapability},{rewardsTool}]=await Promise.all([import('./navigation.js'),import('./rewards.js')]);
+      selectCapability('rewards');rewardsTool.scope(scope);await rewardsTool.refresh({quiet:true});rewardsTool.view('wallet',query);
+    }else if(PANEL_TOOLS[id]||item&&!item.href){
       const {selectCapability}=await import('./navigation.js');selectCapability(destination);const tool=await openPanelTool(id);if(id==='travel')tool?.setScope(destination==='documents'?'documents':'memberships');
     }else if(globalThis.chrome?.tabs?.create)chrome.tabs.create({url:chrome.runtime.getURL(item.href)});
     else location.assign(item.href);

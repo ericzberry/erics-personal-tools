@@ -85,6 +85,7 @@ here.
 | **UI-68** | A benefit is said as what it does for him: “You get $7 a month at Dunkin’”, “You can get into … if you …”. Never a benefit's title with an amount beside it. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/perks.test.js` |
 | **UI-69** | A full page is the app. Every full-page screen carries the one shared sidebar with every page on it, always visible, opening in the same tab; no full page navigates by drop-down. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/site-navigation.test.js` |
 | **UI-70** | History is a view with a name, not a switch inside a section. Everything a tool can draw over time is on one tab that says so, every graph already drawn. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/finance-ledger.test.js`, `finance-overview.test.js` |
+| **UI-71** | A row that asks for something says what and from where, and opens to the rest. Never a bare name, and a date is said once. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/attention-tools.test.js` |
 
 ## Ratcheting
 
@@ -934,3 +935,12 @@ table beside Entities, cards far down the page, a By quarter switch that showed
 only sometimes, and a clock on a row. Asset classes and entities had none. Over
 time is now a tab beside Net worth holding every graph, with nothing to press
 once there. A tool that gains a history puts it on a view named for it.
+
+**UI-71 — a row that asks for something explains itself when pressed.**
+*Enforced for Needs attention.* “I need to know more. Where is this benefit from?
+How do I use it? I should be able to click it or something to learn more,” and of
+a row reading only his own name, “which is... not.... helpful....” Each row was
+a title and a reason, its only verb a glyph seen under the pointer that led to
+a tool's front page. The title now says what to do, the line under it says whose
+it is and when, and the whole row opens in place to how it is used, with the way
+to its website and its record. A list that raises things to act on does the same.

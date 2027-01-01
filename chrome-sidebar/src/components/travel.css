@@ -273,6 +273,11 @@
 @media(prefers-reduced-motion:reduce){.travel-wallet :is(details:not([class]),.health-details,.tax-section)>summary::after{transition:none}}
 .travel-wallet .record-row-content{display:grid;gap:2px;padding:0 0 4px}
 .travel-wallet .record-row-content p:empty{display:none}
+.travel-wallet .attention-detail{display:grid;gap:4px;padding-top:8px}
+.travel-wallet .attention-detail p{margin:0;line-height:1.4}
+.travel-wallet .attention-detail .attention-lead{font-size:13px}
+.travel-wallet .attention-detail .action-group{align-items:center;gap:12px}
+.travel-wallet .attention-detail .action-group a{font-size:var(--control-text-compact);color:var(--wallet-forest);text-underline-offset:3px}
 /* A number is what its record was opened for, so it is read at arm's length:
    the shared saved-value size (UI-58), spaced and tabular so it can be read
    back a digit at a time. At 12px it was smaller than the label naming it. */

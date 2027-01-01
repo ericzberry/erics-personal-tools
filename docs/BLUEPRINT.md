@@ -576,7 +576,8 @@ not part of the sidebar/mobile release process. See [its README](../focus-mail/R
 
 ## Attention and subscription modules
 
-`src/attention-data.js` is the shared attention projection; `attention.js` and
+`src/attention-data.js` is the shared attention projection; `attention-detail.js`
+is what one row says once opened; `attention.js` and
 `components/attention.js` render it, with `attention-stores.js` wiring extension
 stores. `subscription-data.js`, `subscriptions-offline.js`, `subscriptions.js`
 and `components/subscriptions.js` own subscription validation, storage and UI.

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {mountSubscriptions} from '../src/subscriptions.js';
 import {mountAttention} from '../src/attention.js';
+import {attentionItems} from '../src/attention-data.js';
+import {attentionDetail} from '../src/attention-detail.js';
+import {rewardOpportunities,resolutionFor} from '../src/reward-opportunities.js';
 import {normalizeSubscription} from '../src/subscription-data.js';
 const settle=async fn=>{for(let i=0;i<500;i++){await new Promise(r=>setTimeout(r,1));if(fn())return;}throw Error('Did not settle');};
 const vault={unlocked:()=>true,available:()=>true,borrowed:()=>true,touch(){}};
@@ -64,7 +67,49 @@ test('attention offers Connection settings only when nothing could be reached',a
 test('attention routes expiring documents to Travel and membership conflicts to Info',async()=>{
   const {root}=setup();const opened=[];
   mountAttention(root,{vault,credentials,onOpen:(...args)=>opened.push(args),stores:{travel:{request:async()=>({records:[{id:'passport',name:'Test passport',category:'Passport',expires:'2020-01-01'},{id:'airline',name:'Test airline',category:'Airline',conflict:{}}]})}}});
-  await settle(()=>root.querySelectorAll('#attention-records button').length===2);
-  for(const button of root.querySelectorAll('#attention-records button'))button.click();
-  assert.deepEqual(opened,[['travel','passport','documents'],['travel','airline','travel']]);
+  await settle(()=>root.querySelectorAll('#attention-records button').length===4);
+  for(const button of root.querySelectorAll('#attention-records .record-row-content button'))button.click();
+  assert.deepEqual(opened.map(args=>args.slice(0,3)),[['travel','passport','documents'],['travel','airline','travel']]);
+});
+
+const CARD='11111111-1111-4111-8111-111111111111';
+const rewards=[{id:CARD,kind:'card',name:'Synthetic Reserve Card',source:'Synthetic Bank',value:'',state:'available',secretHint:'1111',url:'https://issuer.example/card'},
+  {id:'club',kind:'benefit',name:'Synthetic Sky Club Visits',source:'Synthetic Bank',value:'15 visits a year',state:'available',card:CARD,due:'2027-01-31',notes:'Same-day flight needed'}];
+const perks=[{id:CARD,subject:'Synthetic Reserve Card',kind:'card',checkedAt:'2026-12-30T00:00:00Z',attemptedAt:'2026-12-30T00:00:00Z',
+  perks:[{name:'Synthetic Sky Club access',sentence:'You can get into Synthetic Sky Clubs if you’re flying Synthetic Airlines that day',kind:'lounge',url:'https://issuer.example/club'}]}];
+test('a benefit row names its card, and opens to what it is and how to use it',()=>{
+  const data={rewards,perks},[item]=attentionItems(data,{today:'2027-01-01'});
+  assert.equal(item.title,'Use Synthetic Sky Club Visits within 30 days');
+  assert.equal([item.reason,item.when].filter(Boolean).join(' · '),'Synthetic Reserve Card •••• 1111 · ends Jan 31','the date is said once');
+  const detail=attentionDetail(item,data,{today:'2027-01-01',now:new Date('2027-01-01T12:00:00')});
+  assert.match(detail.lead,/if you’re flying Synthetic Airlines that day/);
+  assert.equal(detail.url,'https://issuer.example/club');
+  assert.deepEqual(detail.facts,[['Includes','15 visits a year'],['Notes','Same-day flight needed']]);
+  // With nothing looked up, the wallet's own words still answer.
+  const alone=attentionDetail(item,{rewards},{today:'2027-01-01',now:new Date('2027-01-01T12:00:00')});
+  assert.match(alone.lead,/Synthetic Sky Club Visits/);assert.equal(alone.url,'https://issuer.example/card');
+});
+test('a stale portfolio says what to do and which figures are old, not only whose it is',()=>{
+  const finance=[{id:'p1',row:'portfolio',number:1,name:'Synthetic Person',kind:1,currency:'USD'},{id:'1-3-20260921',row:'mark',portfolio:1,class:3,asOf:'2026-09-21',amount:5}];
+  const [item]=attentionItems({finance},{today:'2027-01-01'});
+  assert.equal(item.title,'Update net worth for Synthetic Person');
+  assert.equal(item.reason,'Newest figure is from Sep 21, 2026, 102 days ago');
+  assert.deepEqual(attentionDetail(item,{finance},{today:'2027-01-01'}).facts.map(fact=>fact[1]),['Sep 21, 2026']);
+});
+test('an answer given in Rewards holds here, and missing context hides nothing',async()=>{
+  const {root}=setup();
+  const due=new Date(Date.now()+10*86400000).toISOString().slice(0,10),soon=rewards.map(entry=>entry.due?{...entry,due}:entry);
+  const opened=[],stores={rewards:{request:async()=>({records:soon})}};
+  const tool=mountAttention(root,{vault,credentials,stores,onOpen:(...args)=>opened.push(args),context:{wallet:{request:async()=>{throw Error('offline');}},perks:{request:async()=>({records:perks})}}});
+  await settle(()=>root.querySelectorAll('#attention-records .record-row').length>0);
+  assert.equal(root.querySelector('#attention-coverage').textContent,'');
+  const toggle=root.querySelector('.record-row-toggle');
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  root.querySelector('.record-row-content button').click();
+  assert.deepEqual(opened,[['rewards','club','rewards',{query:'Synthetic Sky Club Visits',scope:'cards'}]]);
+  await settle(()=>!root.textContent.includes('Checking saved records'));await tool.refresh();
+  assert.notEqual(root.querySelector('.record-row-toggle'),toggle);
+  assert.equal(root.querySelector('.record-row-toggle').getAttribute('aria-expanded'),'true','a row stays open when the list is read again');
+  const [item]=rewardOpportunities({entries:soon},{now:new Date()}).urgent;
+  assert.equal(attentionItems({rewards:soon,wallet:[resolutionFor(item,'not_useful')]}).length,0);
 });

@@ -599,10 +599,10 @@ export const ReleaseBanner=()=>Notice('',{className:'release-banner',hidden:true
 // A compact list row that opens into the value it is holding. The whole line is
 // the press: the name is what the list is read down, and the record's own verbs
 // ride at the end of the value's line inside the block rather than under it.
-export function ExpandableRecord({title,subtitle,preview,children,onToggle}) {
-  const toggle=Button('',{className:'record-row-toggle','aria-expanded':'false'});
+export function ExpandableRecord({title,subtitle,preview,children,onToggle,open=false}) {
+  const toggle=Button('',{className:'record-row-toggle','aria-expanded':String(open)});
   toggle.append(Strong(title),...(subtitle?[Note(subtitle)]:[]));
-  const content=Stack(children,{className:'record-row-content',hidden:true});
+  const content=Stack(children,{className:'record-row-content',hidden:!open});
   toggle.addEventListener('click',()=>{
     content.hidden=!content.hidden;
     toggle.setAttribute('aria-expanded',String(!content.hidden));

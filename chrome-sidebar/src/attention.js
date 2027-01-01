@@ -1,34 +1,45 @@
-import {AttentionView} from './components/attention.js';
-import {Button,RecordRow,RowAction,OPEN_GLYPH,Note,setStatus} from './components/ui.js';
+import {AttentionView,AttentionRow} from './components/attention.js';
+import {Button,Note,setStatus} from './components/ui.js';
 import {attentionItems,ATTENTION_SOURCES} from './attention-data.js';
+import {attentionDetail} from './attention-detail.js';
+import {localDate} from './reminder-data.js';
 import {mountVaultGate} from './vault-gate.js';
-export function mountAttention(root,{credentials,stores,onOpen=()=>{},onSettings=()=>{},vault,automatic=true}={}){
+export function mountAttention(root,{credentials,stores,context={},onOpen=()=>{},onSettings=()=>{},vault,automatic=true}={}){
   const settings=Button('Connection settings',{variant:'secondary',size:'compact'});settings.addEventListener('click',onSettings);
   const gate=mountVaultGate(root,{id:'attention-vault',automatic,title:'Needs attention',lockedDetail:'Unlock to review attention items from your private records.',...(vault?{vault}:{}),onChange:open=>open?refresh():clear()});
   gate.content.replaceChildren(AttentionView());
   const $=id=>gate.content.querySelector(`#attention-${id}`);
   let generation=0,busy=false,unreachable=false;
+  // Rows stay open when the list is read again under them.
+  const opened=new Set();
   // Connection settings is the way out of a problem, so it is there only while
   // this device has no token or not one source answered (UI-37). Otherwise the
   // list is read again each time Today is opened, and offers no Refresh (UI-64).
   function renderActions(){$('actions').replaceChildren(...(unreachable?[settings]:[]));}
-  function clear(){generation++;busy=false;unreachable=false;renderActions();$('records').replaceChildren();$('coverage').replaceChildren();setStatus($('status'),'');}
+  function clear(){generation++;opened.clear();busy=false;unreachable=false;renderActions();$('records').replaceChildren();$('coverage').replaceChildren();setStatus($('status'),'');}
   async function refresh(){
     if(busy||!gate.unlocked())return;
     busy=true;const current=++generation;setStatus($('status'),'Checking saved records…','progress');
     try{
       const token=await credentials.get();if(!token){unreachable=true;throw Error('Open Settings to connect this device.');}
       if(current!==generation||!gate.unlocked())return;
-      const results=await Promise.allSettled(Object.entries(stores).map(async([name,store])=>({name,...await store.request(token,`/v1/${name}`)})));
+      // `context` is what the rows are explained with and answered by. Without it
+      // the list is still whole, so a failure there is not an unavailable source.
+      const [results,extra]=await Promise.all([
+        Promise.allSettled(Object.entries(stores).map(async([name,store])=>({name,...await store.request(token,`/v1/${name}`)}))),
+        Promise.allSettled(Object.entries(context).map(async([name,store])=>[name,(await store.request(token,`/v1/${name}`)).records]))]);
       if(current!==generation||!gate.unlocked())return;
-      const data={},coverage=[];let failures=0;
+      const data=Object.fromEntries(extra.filter(r=>r.status==='fulfilled').map(r=>r.value)),coverage=[];let failures=0;
       results.forEach((r,i)=>{const name=Object.keys(stores)[i];if(r.status==='fulfilled'){data[name]=r.value.records;if(r.value.syncMessage)coverage.push(`${ATTENTION_SOURCES[name]}: ${r.value.syncMessage}`);}else{failures++;coverage.push(`${ATTENTION_SOURCES[name]} unavailable: ${r.reason?.message||'Try refreshing.'}`);}});
       unreachable=failures===results.length&&results.length>0;
       const items=attentionItems(data);
       $('coverage').replaceChildren(...coverage.map(text=>Note(text)));
       $('records').replaceChildren(...(items.length?items.map(item=>{
-        const open=RowAction(OPEN_GLYPH,`Open ${item.title} in ${ATTENTION_SOURCES[item.tool]}`,()=>onOpen(item.tool,item.recordId,item.destination));
-        return RecordRow({title:item.title,detail:[item.reason,item.due,item.pending?'Waiting to sync':''].filter(Boolean).join(' · '),actions:[open]});
+        const open=Button(`Show in ${item.tool==='rewards'?'Rewards':ATTENTION_SOURCES[item.tool]}`,{variant:'secondary',size:'compact'});
+        open.addEventListener('click',()=>onOpen(item.tool,item.recordId,item.destination,item.view));
+        return AttentionRow({title:item.title,subtitle:[item.reason,item.when,item.pending?'Waiting to sync':''].filter(Boolean).join(' · '),
+          detail:attentionDetail(item,data,{today:localDate()}),open,
+          expanded:opened.has(item.id),onToggle:shown=>shown?opened.add(item.id):opened.delete(item.id)});
       }):[Note(failures?'No attention items in the sources that could be checked. Other sources are unavailable.':'Nothing needs attention in the saved records checked.')]));
       // Items waiting and sources that could not be checked are both things to
       // act on; a clean, complete check is the only success here.
