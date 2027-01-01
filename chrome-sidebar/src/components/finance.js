@@ -343,6 +343,9 @@ export function FinanceView({layout='page'}={}){
           Stack([],{id:'finance-capital-page'})
         ]})},
       {key:'ledger',label:'Net worth',content:layout==='panel'?PanelLedger():PageLedger()},
+      // What it was, beside what it is: every graph the ledger can draw is on
+      // one tab, open, rather than behind a switch in each section. UI-70.
+      ...(layout==='page'?[{key:'time',label:'Over time',hidden:true,content:TimeLedger()}]:[]),
       {key:'add',label:'Figures',content:
         SettingsGroup({id:'finance-add',children:[
           UI.UploadField({id:'finance-drop',inputId:'finance-file',statusId:'finance-file-status',
@@ -474,29 +477,16 @@ function PanelLedger(){
 
 // The whole ledger, for a page with room to lay it out: the figure and its
 // line over time first, then where the money is, then who holds it, then the
-// private positions and the houses side by side, and last each quarter and
-// each institution. Every section is open, because nothing on a page this
-// wide has to be put away to reach the next thing.
+// private positions and the houses, and last what it all rests on. Every
+// section is open, because nothing on a page this wide has to be put away to
+// reach the next thing. What any of it was before is the tab beside it.
 function PageLedger(){
   return Stack([
     Stack([],{id:'finance-currency-switch',className:'currency-switch',hidden:true}),
     Stack([],{id:'finance-hero'}),
     Notice('',{id:'finance-stale',hidden:true}),
     OverviewSection({id:'finance-breakdown-panel',title:'Allocation',hidden:true,children:[Stack([],{id:'finance-breakdown'})]}),
-    // Who holds it, and beside it what it has come to quarter by quarter: the
-    // two summaries a reader moves between, and the list is read at a width
-    // where a name and its total are still one line apart rather than a trip
-    // across the screen.
-    Stack([
-      OverviewSection({id:'finance-entities-panel',title:'Entities',children:[Stack([],{id:'finance-list',className:'travel-list'})]}),
-      OverviewSection({id:'finance-trend-panel',title:'Value over time',children:[Stack([],{id:'finance-trend'})]})
-    ],{className:'overview-pair'}),
-    // How each place the money is held has done, with the cash that went in or
-    // out taken back out. A figure is filed under whose money it is, so where
-    // it sits survives only in the firm the figure carries — and a figure
-    // entered by hand carries none. Absent until a firm has been read or has
-    // had cash recorded against it.
-    OverviewSection({id:'finance-firms-panel',title:'Institutions',hidden:true,children:[Stack([],{id:'finance-firms'})]}),
+    OverviewSection({id:'finance-entities-panel',title:'Entities',children:[Stack([],{id:'finance-list',className:'travel-list'})]}),
     OverviewSection({id:'finance-positions-panel',title:'Private investments',hidden:true,children:[Stack([],{id:'finance-positions'})]}),
     OverviewSection({id:'finance-properties-panel',title:'Real estate',hidden:true,children:[Stack([],{id:'finance-properties'})]}),
     // What every total above rests on: each figure it adds up, the day it was
@@ -507,6 +497,25 @@ function PageLedger(){
       aside:Stack([],{id:'finance-sources-by',className:'currency-switch',role:'group','aria-label':'Take the figures apart by'}),
       children:[Stack([],{id:'finance-sources',className:'travel-list'})]})
   ],{id:'finance-ledger',className:'finance-overview'});
+}
+
+// The same ledger over time, one kind of thing to a section and every graph
+// drawn: the whole, each asset class, each entity, each institution, each
+// fund. A section is absent until something in it has two quarters to compare.
+function TimeLedger(){
+  return Stack([
+    OverviewSection({id:'finance-trend-panel',title:'Total',children:[Stack([
+      Stack([],{id:'finance-trend-chart',className:'trend-chart'}),Stack([],{id:'finance-trend'})],{className:'trend-pair'})]}),
+    OverviewSection({id:'finance-class-history-panel',title:'Asset classes',hidden:true,children:[Stack([],{id:'finance-class-history'})]}),
+    OverviewSection({id:'finance-entity-history-panel',title:'Entities',hidden:true,children:[Stack([],{id:'finance-entity-history'})]}),
+    // How each place the money is held has done, with the cash that went in or
+    // out taken back out. A figure is filed under whose money it is, so where
+    // it sits survives only in the firm the figure carries — and a figure
+    // entered by hand carries none. Absent until a firm has been read or has
+    // had cash recorded against it.
+    OverviewSection({id:'finance-firms-panel',title:'Institutions',hidden:true,children:[Stack([],{id:'finance-firms'})]}),
+    OverviewSection({id:'finance-fund-history-panel',title:'Private investments',hidden:true,children:[Stack([],{id:'finance-fund-history'})]})
+  ],{id:'finance-time',className:'finance-overview'});
 }
 
 // One portfolio, its own total, and a line per asset class. The date sits with
@@ -621,7 +630,11 @@ export const quarterOf=asOf=>`${asOf.slice(0,4)} Q${Math.floor((Number(asOf.slic
 // and starting at the first quarter that does — a quarter from before the
 // ledger was first whole is not part of its history. `x` is the quarter's place
 // on a time axis, so a quarter nobody read is a gap rather than a point skipped.
-export function quarterPoints(series){
+const NEARLY_WHOLE=0.75;
+// A class or an entity has only a few figures, so one more is a large share of
+// it: half is enough there.
+export const PART_WHOLE=0.5;
+export function quarterPoints(series,nearly=NEARLY_WHOLE){
   if(!series.length)return [];
   // The newest point carries every figure the ledger holds, because a figure
   // stands until a later one replaces it. So it is the measure of a full
@@ -632,7 +645,11 @@ export function quarterPoints(series){
   const points=[...new Map(series.map(point=>[quarterOf(point.asOf),point])).values()];
   const marked=points.map(point=>({...point,label:quarterOf(point.asOf),complete:point.figures>=whole,
     x:Number(point.asOf.slice(0,4))*4+Math.floor((Number(point.asOf.slice(5,7))-1)/3)}));
-  return marked.slice(marked.findIndex(point=>point.complete));
+  // History starts where most of the ledger had been read. Starting it at the
+  // first quarter holding every figure the newest one has meant that one new
+  // account erased every quarter before it; a quarter that is nearly whole is
+  // drawn, and says how much of the ledger it covers instead of a change.
+  return marked.slice(marked.findIndex(point=>point.figures>=whole*nearly));
 }
 // What the newest full quarter did against the full quarter before it — the
 // one comparison worth leading with. Nothing until there are two to compare.

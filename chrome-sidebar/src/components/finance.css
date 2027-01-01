@@ -303,8 +303,11 @@
 .travel-wallet .overview-title{margin:0;font:500 19px/1.25 Georgia,serif;letter-spacing:-.2px;color:var(--ink)}
 .overview-aside{color:var(--muted);font-size:12px}
 .overview-aside .footnote{margin:0}
-.overview-pair{display:grid;gap:36px 48px;align-items:start}
-@container (min-width:860px){.overview-pair{grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)}}
+/* The whole ledger's line, and beside it the quarters it is drawn through. */
+.trend-pair{display:grid;gap:20px 48px;align-items:start}
+.trend-chart{min-width:0}
+.trend-chart[hidden]{display:none}
+@container (min-width:860px){.trend-pair:has(>.trend-chart:not([hidden])){grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)}}
 
 /* Where the money is. The bar holds every class; under it a column per side
    names them, each with the thinnest possible bar of its own so the column is

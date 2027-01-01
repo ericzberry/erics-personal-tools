@@ -1091,6 +1091,26 @@ export function fundHistory(positions,{portfolioName=number=>`Portfolio ${number
   }).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name));
 }
 
+// The same history taken apart: one series per asset class, or per entity,
+// each in the shape netWorthSeries returns so it is read by the same rules. A
+// part counts its own figures, so a fund added last week leaves the history of
+// every class it is not in exactly as comparable as it was. Only the last
+// reading in a quarter is asked for, because a quarter is the grain shown.
+export function historyBy(records,by,{currency='USD',since=HISTORY_START}={}){
+  const key={class:figure=>canonicalClass(figure.class),portfolio:figure=>figure.portfolio}[by];
+  if(!key)throw Error('History is taken apart by class or by portfolio.');
+  const dates=[...new Map(readingDates(records,{currency,since}).map(asOf=>[quarterNumber(asOf),asOf])).values()];
+  const groups=new Map();
+  for(const asOf of dates){
+    const live=new Map();
+    for(const figure of figuresOn(records,{currency,when:asOf}))live.set(key(figure),[...(live.get(key(figure))||[]),figure]);
+    for(const [id,figures] of live)groups.set(id,[...(groups.get(id)||[]),{asOf,figures:figures.length,net:sum(figures.map(signed))}]);
+  }
+  return [...groups].map(([id,series])=>({id,series,value:series.at(-1).net}))
+    .filter(group=>group.series.some(point=>point.net!==0))
+    .sort((a,b)=>Math.abs(b.value)-Math.abs(a.value)||a.id-b.id);
+}
+
 // A figure is one observation: an amount, on a date, stated by one source. A
 // total is only ever a sum of them, so any total can be taken apart again into
 // the figures it adds up — each with the day it was observed and where — and
@@ -1334,7 +1354,8 @@ export function ledgerRows(records,{currency='USD',today=new Date().toISOString(
   });
 }
 
-export function netWorthSeries(records,{currency='USD',since=HISTORY_START}={}){
+// Every day the ledger has a reading on, oldest first, in one currency.
+function readingDates(records,{currency,since}){
   const mine=new Set(portfoliosOf(records).filter(portfolio=>(portfolio.currency||'USD')===currency).map(portfolio=>portfolio.number));
   const marks=marksOf(records).filter(mark=>mine.has(mark.portfolio));
   // A capital account is a dated figure like any other, so the day a statement
@@ -1346,7 +1367,10 @@ export function netWorthSeries(records,{currency='USD',since=HISTORY_START}={}){
   const owned=new Set(propertiesOf(records).filter(property=>mine.has(property.portfolio)).map(property=>property.number));
   const readings=valuationsOf(records).filter(entry=>owned.has(entry.property));
   const dates=[...new Set([...marks.map(mark=>mark.asOf),...statements.map(entry=>entry.asOf),...readings.map(entry=>entry.asOf)].map(asOf=>fromHistoryStart(asOf,since)))].sort();
-  return dates.map(asOf=>{
+  return dates;
+}
+export function netWorthSeries(records,{currency='USD',since=HISTORY_START}={}){
+  return readingDates(records,{currency,since}).map(asOf=>{
     const live=figuresOn(records,{currency,when:asOf});
     return {
       asOf,figures:live.length,

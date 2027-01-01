@@ -276,7 +276,16 @@ figure stands until a later one replaces it, so it is the measure of a full
 reading; an older point is partial exactly when it holds fewer, says so with its
 count, and no change is drawn against it. The table is read quarterly by
 default — a quarter is shown by its last reading, and the part-filled days spent
-reaching it stop being rows of their own — with a daily view beside it.
+reaching it stop being rows of their own.
+
+**Every graph is on one tab, Over time.** The total, each asset class, each
+entity (`historyBy` in `finance-data.js`), each institution and each fund, all
+drawn without a switch. A part is measured by its own figures, so a fund added
+last week leaves the history of every other class comparable. History starts at
+the first quarter holding three-quarters of the figures the newest one has —
+half, for a class or an entity — so one new account does not erase the quarters
+before it; such a quarter says "36 of 38 figures" and no change is drawn
+against it.
 
 **A figure zeroed out is a figure no longer held.** The ledger never deletes
 one: a reading corrected later is superseded by a zero under the same portfolio,
@@ -345,9 +354,8 @@ liability — nobody can demand all of it today.
 
 **Each fund is also read quarter by quarter, in every entity that holds it.**
 Every capital account is kept as its own dated row, so filing past quarters'
-statements builds each position's history. Private investments on the page has
-a **Today | By quarter** switch, shown once some fund has more than one quarter;
-By quarter is one card a fund (`fundHistory` in `finance-data.js`,
+statements builds each position's history. The page's **Over time** tab draws
+one card for each fund with more than one quarter (`fundHistory` in `finance-data.js`,
 `FundHistory` in `components/finance-overview.js`): positions following one
 statement, or filed separately under the same name, are one fund, with one
 column per entity at its own share and a total where there is more than one.

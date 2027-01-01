@@ -1,5 +1,5 @@
-import {FinanceView,PortfolioGroup,ImportGroup,BreakdownList,TrendTable,FoldReview,CapitalReview,PagePanel,Figure,money,positionFigures,FigureList,propertyDetail,quarterPoints,quarterChange} from './components/finance.js';
-import {NetWorthHero,NetWorthChart,Allocation,LiquiditySummary,PositionsTable,FundHistory,PropertiesTable,Institutions,allocationGroups,changeText} from './components/finance-overview.js';
+import {FinanceView,PortfolioGroup,ImportGroup,BreakdownList,TrendTable,FoldReview,CapitalReview,PagePanel,Figure,money,positionFigures,FigureList,propertyDetail,quarterPoints,quarterChange,PART_WHOLE} from './components/finance.js';
+import {NetWorthHero,NetWorthChart,HistoryCards,Allocation,LiquiditySummary,PositionsTable,FundHistory,PropertiesTable,Institutions,allocationGroups,changeText} from './components/finance-overview.js';
 import {share} from './components/charts.js';
 import {RecordRow,AttachmentCard,Button,RowAction,Amount,EDIT_GLYPH,DELETE_GLYPH,HISTORY_GLYPH,SHOW_GLYPH,REFRESH_GLYPH,Note,Stack,ActionGroup,Option,setStatus,downloadFile} from './components/ui.js';
 import {attachFileDrop} from './components/file-drop.js';
@@ -8,7 +8,7 @@ import {figuresOn,explainBy,ledgerRows,canonicalClass} from './finance-data.js';
 import {writeXlsx} from './xlsx-write.js';
 import {readStatement,trimForReading,ACCEPTED,MAX_BYTES,MAX_SEND} from './statement-text.js';
 import {MAX_PAGE_TEXT} from './finance-page-read.js';
-import {normalizeFinance,fundHistory,financeSummary,financeCurrencies,netWorthSeries,groupFinanceRecords,parseFinanceUpdates,foldReadings,portfoliosOf,markRef,portfolioRef,classLabel,registrationLabel,classById,institutionName,signed,firmCode,foldCapital,holdingsOf,holdingRef,capitalRef,vehicleLabel,vehicleShort,vehicleOf,vehicleFigures,propertiesOf,propertiesOn,propertyRef,valuationRef,valueSourceById,valueSourceLabel,zillowHome,flowRef,FIRMS,PROPERTY_CLASS,PROPERTY_DEBT_CLASS,SITE_CLASSES,REGISTRATIONS,VEHICLES,VALUE_SOURCES,WHOLE_SHARE,shareText,
+import {normalizeFinance,fundHistory,historyBy,financeSummary,financeCurrencies,netWorthSeries,groupFinanceRecords,parseFinanceUpdates,foldReadings,portfoliosOf,markRef,portfolioRef,classLabel,registrationLabel,classById,institutionName,signed,firmCode,foldCapital,holdingsOf,holdingRef,capitalRef,vehicleLabel,vehicleShort,vehicleOf,vehicleFigures,propertiesOf,propertiesOn,propertyRef,valuationRef,valueSourceById,valueSourceLabel,zillowHome,flowRef,FIRMS,PROPERTY_CLASS,PROPERTY_DEBT_CLASS,SITE_CLASSES,REGISTRATIONS,VEHICLES,VALUE_SOURCES,WHOLE_SHARE,shareText,
   importRef,importsOf,importOf,importName,importKind,importKindById,fingerprint,seenBefore,sameMoney,importTrail,trailSubject,toCents} from './finance-data.js';
 import {firmLabel} from './account-sites.js';
 import {mountVaultGate,vaultReason} from './vault-gate.js';
@@ -73,9 +73,6 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   // survives a redraw the way the entities' does.
   let sourcesBy='source';
   const openSources=new Set();
-  // Private investments read as they stand today, or each fund quarter by
-  // quarter in every entity holding it.
-  let positionsBy='now';
   // Which classes in Allocation are open down to their figures.
   const openClasses=new Set();
   let exportUrl='';
@@ -481,10 +478,9 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     // A ledger with nothing in it says so in one line, rather than a headline
     // of $0.00 that pretends to be a figure.
     $('hero').replaceChildren(summary.figures?NetWorthHero({net:summary.net,asOf:newest,change,currency,figures:owed,
-      // A line needs two readings a quarter apart that both hold the whole
-      // ledger. Until there are two, the figure above is the whole story.
-      chart:quarters.filter(point=>point.complete).length>1
-        ?NetWorthChart({points:quarters.filter(point=>point.complete),currency}):null}):Note('Nothing recorded yet.'));
+      // A line needs two readings a quarter apart. Until there are two, the
+      // figure above is the whole story.
+      chart:quarters.length>1?NetWorthChart({points:quarters,currency}):null}):Note('Nothing recorded yet.'));
     $('breakdown-panel').hidden=!summary.figures||heldTotal<=0;
     $('breakdown-panel-aside').replaceChildren(...(only?[Note(`${currency} only`)]:[]));
     // "By registration" is the paperwork's word for it. What the owner is
@@ -507,6 +503,17 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       accounts:{title:'Account types',rows:summary.byRegistration},details:inClass,open:openClasses,
       onToggle:(key,isOpen)=>{if(isOpen)openClasses.add(key);else openClasses.delete(key);}})]:[]));
     $('trend').replaceChildren(TrendTable(series,currency));
+    $('trend-chart').hidden=quarters.length<2;
+    $('trend-chart').replaceChildren(...(quarters.length<2?[]:[NetWorthChart({points:quarters,currency})]));
+    // Each class and each entity the same way, drawn once it has two quarters.
+    const drawHistory=(id,by,name)=>{
+      const items=historyBy(records,by,{currency}).map(group=>({name:name(group.id),points:quarterPoints(group.series,PART_WHOLE)}))
+        .filter(item=>item.points.length>1);
+      $(`${id}-panel`).hidden=!items.length;
+      $(id).replaceChildren(...(items.length?[HistoryCards({items,currency})]:[]));
+    };
+    drawHistory('class-history','class',classLabel);
+    drawHistory('entity-history','portfolio',number=>portfolioOf(number)?.name||'—');
     // Each institution's performance, with the cash that moved taken out of it.
     // The section is absent rather than empty until a firm has been read or had
     // cash recorded against it, because a heading over nothing is a question
@@ -1201,21 +1208,13 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       unfunded:sum(position=>vehicleFigures(position.holding.vehicle).committed?position.unfunded:0),
       value:sum(position=>position.value)};
     totals.multiple=totals.contributed>0?Math.round(((totals.value+totals.distributed)/totals.contributed)*100)/100:null;
-    // By quarter appears only once some fund has more than one quarter to
-    // show; with one, it would be today's table again.
+    // A fund is drawn over time once it has more than one quarter to show;
+    // with one, it would be this table again.
     const funds=fundHistory(positions.map(entry=>entry.position),
-      {portfolioName:number=>groups.find(group=>group.portfolio.number===number)?.portfolio.name||`Portfolio ${number}`});
-    const history=funds.some(fund=>fund.quarters.length>1);
-    if(!history)positionsBy='now';
-    $('positions-panel-aside').replaceChildren(...(history?[Stack(POSITION_VIEWS.map(([by,label])=>{
-      const chosen=by===positionsBy;
-      const button=Button(label,{variant:chosen?'primary':'secondary',size:'compact','aria-pressed':String(chosen)});
-      button.addEventListener('click',()=>{positionsBy=by;renderHoldings(groups,newest);});
-      return button;
-    }),{className:'currency-switch',role:'group','aria-label':'Read private investments'})]:[]));
-    if(positionsBy==='quarter'){
-      $('positions').replaceChildren(FundHistory({funds,currency}));
-    }else $('positions').replaceChildren(...(positions.length?[PositionsTable({currency,
+      {portfolioName:number=>groups.find(group=>group.portfolio.number===number)?.portfolio.name||`Portfolio ${number}`}).filter(fund=>fund.quarters.length>1);
+    $('fund-history-panel').hidden=!funds.length;
+    $('fund-history').replaceChildren(...(funds.length?[FundHistory({funds,currency})]:[]));
+    $('positions').replaceChildren(...(positions.length?[PositionsTable({currency,
       // A total of one row is that row again.
       totals:positions.length>1?totals:null,
       rows:positions.map(entry=>{
@@ -1257,7 +1256,6 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   // it, and its date where that disagrees with the group's. Nothing here is
   // edited; a figure is corrected where it is held, under Entities.
   const SOURCE_VIEWS=[['source','Source'],['portfolio','Entity'],['class','Class']];
-  const POSITION_VIEWS=[['now','Today'],['quarter','By quarter']];
   function renderSources(){
     const groups=explainBy(figuresOn(records,{currency}),sourcesBy,{today:now()});
     $('sources-panel').hidden=!groups.length;
@@ -1338,9 +1336,9 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   }
   // Not hidden figures: figures that were never put on the page.
   function sealLedger(){
-    for(const id of ['currency-switch','totals','hero','breakdown','liquidity','trend','firms','list','positions','properties','sources','sources-by'])$(id)?.replaceChildren();
+    for(const id of ['currency-switch','totals','hero','breakdown','liquidity','trend','trend-chart','class-history','entity-history','fund-history','firms','list','positions','properties','sources','sources-by'])$(id)?.replaceChildren();
     $('currency-switch').hidden=true;$('stale').hidden=true;
-    for(const id of ['firms-panel','breakdown-panel','positions-panel','properties-panel','sources-panel','change','details-actions'])if($(id))$(id).hidden=true;
+    for(const id of ['class-history-panel','entity-history-panel','fund-history-panel','firms-panel','breakdown-panel','positions-panel','properties-panel','sources-panel','change','details-actions'])if($(id))$(id).hidden=true;
   }
   // The trail, as a list of accepted readings. Built only on a page that has the
   // tab and only while the ledger may be shown: an import names amounts, so a
@@ -1395,6 +1393,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     // that should not be drawn. A device that has not loaded keeps the tab,
     // because what that panel has to say is how to connect.
     $('tabs').show('ledger',!quiet&&(!loaded||records.length>0));
+    $('tabs').show('time',!quiet&&loaded&&figuresOn(records).length>0);
     if(quiet)sealLedger();else renderLedger();
     renderImports();
     for(const key of ['portfolio','name','kind','currency','class','amount','asOf'])$(key).disabled=busy||!loaded;

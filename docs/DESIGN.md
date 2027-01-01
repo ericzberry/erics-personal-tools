@@ -226,14 +226,15 @@ that names each one beside the bar; pointing at a part in either marks it in
 both. The newest point on a line is brass — the one reading that is not history
 yet — and it alone is labelled on the chart.
 
-A line is drawn only between readings that hold the whole ledger, a quarter
-apart, and only once there are two. Its axis is drawn around where the figure
+A line is drawn between readings a quarter apart, and only once there are two.
+A quarter that holds most of what the newest one does is on it, and says how
+many of the figures it covers in place of a change; one that holds less is not. Its axis is drawn around where the figure
 moved rather than from zero, and its wash fades out well above the floor so it
 never reads as an area measured from a baseline. Every chart has its table:
-the quarterly table under Value over time, the class columns under the bar. A
+the quarterly table beside the total under Over time, the class columns under the bar. A
 tooltip is a convenience and never the only way to read a value.
 
-Charts repeated side by side — one per institution — are small multiples: each
+Charts repeated side by side — one per asset class, entity, institution or fund — are small multiples: each
 draws its own single line in the forest, marks only its newest point in brass,
 names only its first and last dates, and keeps 0 on the axis, because a return
 is read against nothing having happened. Comparing firms is done across the

@@ -170,7 +170,14 @@ test('every section of the ledger\u2019s page opens the same way, and none of th
   const ledger=view.querySelector('#finance-ledger');
   assert.equal(ledger.querySelector(':scope details'),null,'a section on the page is put away behind a disclosure');
   assert.deepEqual([...ledger.querySelectorAll('.overview-title')].map(node=>node.textContent),
-    ['Allocation','Entities','Value over time','Institutions','Private investments','Real estate','Sources']);
+    ['Allocation','Entities','Private investments','Real estate','Sources']);
+  // What it was is a tab of its own, every graph on it open. UI-70.
+  const time=view.querySelector('#finance-time');
+  assert.equal(view.querySelector('#finance-tabs-time-tab').textContent,'Over time');
+  assert.equal(time.querySelector(':scope details'),null,'a graph is put away behind a disclosure');
+  assert.deepEqual([...time.querySelectorAll('.overview-title')].map(node=>node.textContent),
+    ['Total','Asset classes','Entities','Institutions','Private investments']);
+  assert.equal(FinanceView({layout:'panel'}).querySelector('#finance-time'),null,'the panel carries no detail');
 });
 
 // The side panel keeps what it all comes to and the ways a figure gets in.
@@ -213,6 +220,17 @@ test('a panel with no page to send anyone to offers no way there',async()=>{
   await settle(()=>document.getElementById('finance-totals').textContent.includes('Net'));
   assert.equal(document.getElementById('finance-details').closest('.action-group').hidden,true);
   tool.stop();
+});
+
+// One new account used to erase every quarter before it.
+test('a quarter that is nearly whole is kept, says what it covers, and states no change',()=>{
+  setup();
+  const table=TrendTable([
+    {asOf:'2026-09-30',figures:36,net:1000,assets:1000,liabilities:0},
+    {asOf:'2026-12-31',figures:38,net:1500,assets:1500,liabilities:0}],'USD');
+  const rows=[...table.querySelectorAll('.trend-row')].map(row=>row.textContent);
+  assert.deepEqual(rows,['2026 Q3$1,00036 of 38 figures','2026 Q4$1,500']);
+  assert.equal(table.textContent.includes('higher than'),false);
 });
 
 test('value over time is read quarterly by default, each quarter shown by its last reading',()=>{

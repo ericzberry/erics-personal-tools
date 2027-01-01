@@ -4,7 +4,7 @@ import {parseHTML} from 'linkedom';
 import {mountFinance} from '../src/finance.js';
 import {openSecret} from '../src/secret-vault.js';
 import {markRef,capitalRef,holdingRef,propertyRef,valuationRef} from '../src/finance-data.js';
-import {niceTicks,ProportionBar,share} from '../src/components/charts.js';
+import {LineChart,niceTicks,ProportionBar,share} from '../src/components/charts.js';
 import {moneyShort} from '../src/money.js';
 import {travelChanges} from '../src/travel-changes.js';
 import {openFinanceDetails} from '../src/finance-page.js';
@@ -71,6 +71,10 @@ test('a figure at a glance is shortened, and what is owed keeps its parentheses'
   assert.equal(moneyShort(-1234567),'($1.2M)');
   assert.equal(moneyShort(950000),'$950K');
   assert.equal(moneyShort(640),'$640.00','nothing to shorten under a thousand');
+  setup();
+  const chart=LineChart({points:[{label:'a',value:1100000},{label:'b',value:1138000}],height:84,short:(value,digits)=>moneyShort(value,'USD',digits)});
+  const ticks=[...chart.querySelectorAll('.line-chart-tick')].map(node=>node.textContent);
+  assert.equal(new Set(ticks).size,ticks.length,`two ticks read the same: ${ticks}`);
   assert.equal(share(0.004),'<1%');assert.equal(share(0),'0%');assert.equal(share(0.615),'62%');
 });
 
@@ -94,6 +98,7 @@ test('the page leads with the figure, and draws a line only once two full quarte
   assert.ok(totals.querySelector('.figure-value--hero'),'the net is the page’s headline figure');
   assert.match(totals.textContent,/^Net\$3,830,000As of2026-09-20Assets\$4,430,000Liabilities\(\$600,000\)$/);
   assert.equal(document.querySelector('.line-chart'),null,'one quarter is a figure, not a line');
+  assert.equal(document.getElementById('finance-class-history-panel').hidden,true,'one quarter has no history to draw');
   tool.stop();
 
   // A year on: the same ledger read at the end of each quarter.
@@ -105,13 +110,26 @@ test('the page leads with the figure, and draws a line only once two full quarte
   document.querySelector('main').replaceChildren();
   const year=page(document,later);
   await settle(()=>document.querySelector('.line-chart'));
-  const points=[...document.querySelectorAll('.line-chart-point')].map(point=>point.getAttribute('aria-label'));
+  const points=[...document.querySelectorAll('#finance-hero .line-chart-point')].map(point=>point.getAttribute('aria-label'));
   assert.deepEqual(points,['2026 Q3 · $3,830,000','2026 Q4 · $3,930,000 · $100,000 higher than 2026 Q3',
     '2027 Q1 · $4,030,000 · $100,000 higher than 2026 Q4']);
   assert.match(document.getElementById('finance-totals').textContent,/\$100,000 higher than 2026 Q4/,
     'what the last quarter did is said in words beside the figure');
   // The table stays: the line is a picture of it, not a replacement for it.
   assert.equal(document.querySelectorAll('#finance-trend .trend-row').length,3);
+  // And every part of it has a graph of its own, on the tab that says so.
+  const tab=document.getElementById('finance-tabs-time-tab');
+  assert.equal(tab.hidden,false);tab.click();
+  assert.equal(document.getElementById('finance-tabs-time-panel').hidden,false);
+  const cards=id=>[...document.querySelectorAll(`#finance-${id} .history-card`)];
+  assert.ok(document.querySelector('#finance-trend-chart .line-chart'));
+  assert.deepEqual(cards('class-history').map(card=>card.getAttribute('aria-label')),
+    ['Real estate','Liquid securities','Fund investments','Private stock','Mortgage','Cash']);
+  assert.deepEqual(cards('entity-history').map(card=>card.getAttribute('aria-label')),['Eric and Ariana Berry Estate','Berry Holdings LLC']);
+  assert.ok([...cards('class-history'),...cards('entity-history')].every(card=>card.querySelector('.line-chart')));
+  assert.match(cards('class-history')[1].textContent,/\$100,000 higher than 2026 Q4/);
+  assert.equal(document.querySelectorAll('#finance-fund-history .fund-card').length,2);
+  assert.equal(document.querySelector('#finance-positions .fund-card'),null);
   year.stop();
 });
 

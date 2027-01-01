@@ -64,8 +64,50 @@ export function NetWorthHero({net,asOf='',change=null,currency='USD',figures=[],
 export function NetWorthChart({points=[],currency='USD'}){
   return LineChart({label:'Net worth by quarter',
     points:points.map(point=>({label:point.label,value:point.net,x:point.x})),
-    format:value=>money(value,currency),short:value=>moneyShort(value,currency),
-    describe:(point,index)=>index?changeText({amount:point.value-points[index-1].net,since:points[index-1].label},currency):''});
+    format:value=>money(value,currency),short:(value,digits)=>moneyShort(value,currency,digits),
+    describe:(point,index)=>pointNote(points,index,currency)});
+}
+// What a point says beside its value: what it did since the quarter before,
+// or, where either of the two is missing figures the newest one has, how much
+// of it was read — never a change between two ledgers of different sizes.
+const pointNote=(points,index,currency)=>{
+  const point=points[index],before=points[index-1];
+  if(point.complete===false)return `${point.figures} of ${points.at(-1).figures} figures`;
+  return before&&before.complete!==false?changeText({amount:point.net-before.net,since:before.label},currency):'';
+};
+
+// One part of the ledger over time — an asset class or an entity — as a card:
+// what it is worth, what it did since the last quarter, the line, and the
+// quarters the line is drawn through. `points` are quarterPoints of the part.
+export function HistoryCards({items=[],currency='USD'}){
+  return Stack(items.map(({name,points})=>{
+    const last=points.at(-1),before=points.at(-2);
+    return Section([
+      Stack([
+        Stack([Heading(name,3,{className:'firm-name'}),
+          Label(before.complete?changeText({amount:last.net-before.net,since:before.label},currency):pointNote(points,points.length-2,currency)+` in ${before.label}`,
+            {className:'overview-meta'})],{className:'firm-title'}),
+        Stack([Amount(last.net,currency)],{className:'firm-figure'})
+      ],{className:'firm-head'}),
+      LineChart({label:`${name}, value by quarter`,height:84,marks:'last',axis:'ends',
+        points:points.map(point=>({label:point.label,value:point.net,x:point.x})),
+        format:value=>money(value,currency),short:(value,digits)=>moneyShort(value,currency,digits),
+        describe:(point,index)=>pointNote(points,index,currency)}),
+      Stack([
+        Stack(['Quarter','Value','Change'].map(text=>Label(text)),
+          {className:'fund-quarter fund-quarter--cols-3 fund-quarter--head','aria-hidden':'true'}),
+        ...points.map((point,index)=>({point,index})).slice(-12).reverse().map(({point,index})=>{
+          const prior=points[index-1],compared=prior&&prior.complete&&point.complete;
+          return Stack([
+            Label(point.label),Amount(point.net,currency),
+            compared?Amount(point.net-prior.net,currency)
+              :point.complete?Label('—',{className:'overview-none'})
+              :Label(pointNote(points,index,currency),{className:'fund-cell--carried'})
+          ],{className:'fund-quarter fund-quarter--cols-3'});
+        })
+      ],{className:'firm-quarters'})
+    ],{className:'firm-card history-card','aria-label':name});
+  }),{className:'firm-cards'});
 }
 // A change is said in words, the way the quarterly table says it: which way,
 // by how much, and against what. A sign is a shape a reader can miss.
@@ -260,7 +302,7 @@ export function FundHistory({funds=[],currency='USD'}){
       ],{className:'firm-head'}),
       read.length>1?LineChart({label:`${fund.name}, value by quarter`,height:84,marks:'last',axis:'ends',
         points:read.map(quarter=>({label:quarter.label,value:quarter.total,x:quarter.period%10+Math.floor(quarter.period/10)*4})),
-        format:value=>money(value,currency),short:value=>moneyShort(value,currency)}):null,
+        format:value=>money(value,currency),short:(value,digits)=>moneyShort(value,currency,digits)}):null,
       Stack([
         Stack(['Quarter',...(many?[...fund.holders.map(holder=>holder.name),'Total']:['Value'])].map(text=>Label(text)),
           {className:`fund-quarter fund-quarter--cols-${Math.min(columns,5)} fund-quarter--head`,'aria-hidden':'true'}),

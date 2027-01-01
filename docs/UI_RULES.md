@@ -84,6 +84,7 @@ here.
 | **UI-67** | One search finds everything, from every screen. The field is above the area's tabs in both hosts and covers every store the owner reads; a new store joins it in the same change, and no collection screen adds a second general search. A stored value is never searchable text. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/search.test.js` |
 | **UI-68** | A benefit is said as what it does for him: “You get $7 a month at Dunkin’”, “You can get into … if you …”. Never a benefit's title with an amount beside it. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/perks.test.js` |
 | **UI-69** | A full page is the app. Every full-page screen carries the one shared sidebar with every page on it, always visible, opening in the same tab; no full page navigates by drop-down. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/site-navigation.test.js` |
+| **UI-70** | History is a view with a name, not a switch inside a section. Everything a tool can draw over time is on one tab that says so, every graph already drawn. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/finance-ledger.test.js`, `finance-overview.test.js` |
 
 ## Ratcheting
 
@@ -925,3 +926,11 @@ page, it should know it's in this context.”* A tab still at the old
 than drawing the panel: reading the page beside it is the side panel's offer
 alone. UI-57 still holds for the side
 panel and the phone, where six areas are the menu.
+
+**UI-70 — history has a name and a place.** *Enforced for Net worth.* “I don't
+have an easy way to see these graphs over time - it's not obvious in the ui.”
+The ledger drew five kinds of history in five places: a line in the headline, a
+table beside Entities, cards far down the page, a By quarter switch that showed
+only sometimes, and a clock on a row. Asset classes and entities had none. Over
+time is now a tab beside Net worth holding every graph, with nothing to press
+once there. A tool that gains a history puts it on a view named for it.

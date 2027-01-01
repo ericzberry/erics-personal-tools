@@ -15,14 +15,16 @@ export function money(value,currency='USD'){
 // The same notation at a glance: an axis tick or a figure beside a bar, where
 // $82,410,337 is eleven characters nobody reads and $82.4M is the answer.
 // Never a figure the owner might copy or compare to the cent — that is money().
-export function moneyShort(value,currency='USD'){
+// `digits` is how finely: an axis over a large figure that barely moved needs
+// more than one decimal before its ticks stop all reading the same.
+export function moneyShort(value,currency='USD',digits=Math.abs(value)>=1e9?2:1){
   // Below a thousand there is nothing to shorten.
   if(!(Math.abs(value)>=1000))return money(value,currency);
   try{
     // Compact notation drops the accounting sign, so the parentheses are put
     // back by hand: what is owed never reads as a hyphen here either.
     const text=new Intl.NumberFormat('en-US',{style:'currency',currency,notation:'compact',
-      maximumFractionDigits:Math.abs(value)>=1e9?2:1}).format(Math.abs(value));
+      maximumFractionDigits:digits}).format(Math.abs(value));
     return value<0?`(${text})`:text;
   }
   catch{return money(value,currency);}

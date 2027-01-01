@@ -44,6 +44,11 @@ export function niceTicks(min,max,count=4){
 export function LineChart({points=[],format=String,short=format,label='',height=180,describe=()=>'',marks='all',axis='spread',zero=false}={}){
   const values=points.map(point=>point.value);
   const ticks=niceTicks(Math.min(...values,...(zero?[0]:[])),Math.max(...values,...(zero?[0]:[])),height<120?2:4);
+  // Ticks that round to the same words say nothing, so they are written as
+  // finely as it takes to tell them apart. A `short` with one way of writing a
+  // value ignores the second argument.
+  const named=[undefined,2,3,4].map(digits=>ticks.map(tick=>short(tick,digits)))
+    .find((names,index)=>index===3||new Set(names).size===names.length);
   const low=ticks[0],high=ticks.at(-1),range=high-low||1;
   const xs=points.map((point,index)=>point.x??index);
   const first=xs[0],span=(xs.at(-1)-first)||1;
@@ -53,7 +58,7 @@ export function LineChart({points=[],format=String,short=format,label='',height=
   const plot=Stack([],{className:'line-chart-plot',style:`--chart-height:${height}px`});
   // The grid is recessive: a hairline per tick, its value set small at the
   // left edge just above it rather than in a column of its own.
-  plot.append(...ticks.map(tick=>Stack([Label(short(tick),{className:'line-chart-tick'})],
+  plot.append(...ticks.map((tick,index)=>Stack([Label(named[index],{className:'line-chart-tick'})],
     {className:'line-chart-grid',style:`top:${top(tick).toFixed(3)}%`,'aria-hidden':'true'})));
   const drawing=svg('svg',{viewBox:'0 0 100 100',preserveAspectRatio:'none',class:'line-chart-svg','aria-hidden':'true',focusable:'false'});
   const coords=points.map(point=>[left(point),top(point.value)]);

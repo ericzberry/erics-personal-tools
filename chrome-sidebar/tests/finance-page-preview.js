@@ -9,7 +9,8 @@
 // `year` (five quarters, so the line is drawn), `aging` (today's ledger with
 // part of it left behind — one trust unread since May, one fund's statement
 // from March, one house valued in January — so Sources and the totals have
-// stale figures to account for), `sparse` (one entity, nothing private and no
+// stale figures to account for), `opened` (two quarters, the later holding one
+// account the earlier did not, so the earlier says what it covers), `sparse` (one entity, nothing private and no
 // houses) and `empty`. Ages are measured against a fixed day, so a state looks
 // the same whenever it is reviewed.
 import {mountFinance} from '../src/finance.js';
@@ -94,6 +95,8 @@ const STATES={
   today:ledger(['2026-09-20']),
   aging:aging(),
   year:ledger(['2026-09-30','2026-12-31','2027-03-31','2027-06-30','2027-09-20']),
+  // A new account last quarter, so the quarter before it is nearly whole.
+  opened:[...ledger(['2026-09-30','2026-12-31']),mark(5,12,'2026-12-31',50000,4)],
   sparse:[portfolio(1,'Eric and Ariana Berry Estate',1),mark(1,10,'2026-09-20',1668402.54),mark(1,3,'2026-09-20',248422.68)],
   empty:[portfolio(1,'Eric and Ariana Berry Estate',1)]
 };
