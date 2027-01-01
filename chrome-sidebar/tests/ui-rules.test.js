@@ -781,3 +781,18 @@ test('a disabled control is dimmed to half wherever it shows, in every sheet of 
   }
   assert.ok(dimmed>=12&&revealed>=6,`only ${dimmed} disabled and ${revealed} revealing rules found — the check stopped matching`);
 });
+
+// UI-72. One name, one thing: a section that borrows another tool's name makes
+// two lists look like one.
+test('no section inside a tool is headed with the name of another tool',async()=>{
+  const {CAPABILITIES}=await import('../src/capabilities.js');
+  let headings=0;
+  for(const name of readdirSync(COMPONENTS).filter(name=>name.endsWith('.js'))){
+    const others=new Set(CAPABILITIES.filter(item=>name!==`${item.id}.js`).map(item=>item.label));
+    for(const [,title] of readFileSync(new URL(name,COMPONENTS),'utf8').matchAll(/(?:SettingsGroup\(\{\s*title:|GroupTitle\()\s*'([^']+)'/g)){
+      headings++;
+      assert.ok(!others.has(title),`${name}: a section is headed “${title}”, which is the name of another tool. See UI-72 in docs/UI_RULES.md.`);
+    }
+  }
+  assert.ok(headings>=10,`only ${headings} headings found — the check stopped matching`);
+});

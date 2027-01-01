@@ -39,7 +39,8 @@ a year later.
 
 `notice` is per record: a fortnight is plenty for a birthday, where a passport
 renewal wants ninety days. `attentionSplit()` uses each record's own notice to
-decide what leads the list.
+decide what leads the list, under **Due soon**. Needs attention is the name of the
+roundup on Today, which shows these same records beside other tools' (UI-72).
 
 ## Birthdays already in the calendar
 
@@ -119,7 +120,13 @@ only way back to one.
 
 ## Whose birthday it is, before anybody opens Reminders
 
-A birthday is only useful on the day, so both hosts' home screens lead with the
+**Not on screen since September 26, 2026.** Both hosts now mount `home.js` with
+the weather alone, and a birthday reaches Today through Needs attention once its
+own notice opens. What follows describes the runs `home.js` still draws when a
+host hands it the reminder and reward stores; handing them over again would list
+those records twice.
+
+A birthday is only useful on the day, so the home screen was made to lead with the
 fortnight ahead: `birthdaysAhead` in `reminder-data.js`, rendered by
 `components/home.js` and driven by `home.js` — `home-page.js` in the panel,
 `capabilities.js` on the phone.

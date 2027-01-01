@@ -5,7 +5,7 @@ export function RemindersView(){
   return Stack([
     ToolTitle('Reminders',{actionsId:'reminders-actions',statusId:'reminders-status'}),
     Stack([],{id:'reminders-capture'}),
-    SettingsGroup({title:'Needs attention',level:2,children:[Stack([],{id:'reminders-now',className:'travel-list'})]}),
+    SettingsGroup({title:'Due soon',level:2,children:[Stack([],{id:'reminders-now',className:'travel-list'})]}),
     SettingsGroup({title:'Coming up',level:2,children:[Stack([],{id:'reminders-later',className:'travel-list'})]}),
     SettingsGroup({title:'Completed',level:2,children:[Stack([],{id:'reminders-done',className:'travel-list'})]}),
     // Last, and hidden until the Worker has said whether there is a calendar to

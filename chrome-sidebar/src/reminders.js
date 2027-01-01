@@ -89,7 +89,7 @@ export function mountReminders(root,{credentials,offline,remote=cloudRequest,
       $(id).replaceChildren(...list.map(row));
       $(id).closest('section').hidden=!list.length;
     }
-    // With nothing saved, a heading reading "Needs attention" over an empty
+    // With nothing saved, a heading reading "Due soon" over an empty
     // list is noise, and repeating the connection message the status line
     // already carries is noise twice.
     const heading=$('now').closest('section').querySelector('.settings-group-title');

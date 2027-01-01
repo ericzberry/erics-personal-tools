@@ -4409,3 +4409,10 @@ dates are also spaced by where they fall in time, so two neighbouring quarters n
 longer print over each other. Apply `finance-schema.sql` before deploying.
 Checked in `tests/finance-data.test.js`, `tests/finance-overview.test.js` and
 `tools-api/tests/finance.test.js`. Archive: `release/erics-sidebar-0.6.315.zip`.
+
+## Reminders leads with Due soon (0.6.319 / mobile 0.1.262)
+
+The first section of Reminders was headed Needs attention, the name of the
+roundup on Today. It is now **Due soon**, and no section inside a tool may take
+another tool's name (UI-72). No record or rule about what is due changed.
+Checked in `tests/ui-rules.test.js`. Archive: `release/erics-sidebar-0.6.319.zip`.
