@@ -4488,3 +4488,12 @@ and what the reading was unsure of waits under Check. See
 Needs `tax-figures-schema.sql` applied before the Worker is deployed.
 Checked in `tests/tax-history.test.js` and `tools-api/tests/tax-figures.test.js`.
 Archive: `release/erics-sidebar-0.6.323.zip`.
+
+## Financial planning: limits named as limits (0.6.325 / mobile 0.1.268)
+
+The Exemptions tab headed the law's figures with the year alone, so they read as
+an amount used or left. They are now headed as the year's limit per person, under
+what each person has used. Whoever made a saved irrevocable trust is listed
+there, with used as Not recorded until a gift or gift tax return is added.
+`tools-api/scripts/planning.mjs` saves a record read outside the app. Checked in
+`tests/planning-data.test.js`. Archive: `release/erics-sidebar-0.6.325.zip`.

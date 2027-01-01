@@ -183,8 +183,9 @@ export function mountPlanning(root,{credentials,offline,finance,remote,upload,do
       return RecordRow({title:`${entry.donor} · ${name}`,figure:Amount(entry.used),meta:waiting(entry),detail:`Exemption used through ${entry.year}`,
         ...(doc?.id?{notes:[]}:{}),...(({actions,extra})=>({actions,extra:[doc?.id?Link(doc.name,driveFileUrl(doc.id)):null,...extra]}))(verbs(entry,name))});
     });
-    $('exemptions').replaceChildren(...[ExemptionFigures(figures),
+    $('exemptions').replaceChildren(...[
       ...(positions.length?positions.map(position=>ExemptionPosition(position,figures)):loaded?[Note('No gifts or gift tax returns recorded.')]:[]),
+      ExemptionFigures(figures),
       RecordRun('Gifts',gifts),RecordRun('Gift tax returns',returns),EarlierYears(figures.year)].filter(Boolean));
   }
   function render(){

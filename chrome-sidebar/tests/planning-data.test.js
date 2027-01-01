@@ -52,6 +52,14 @@ test('what is left counts from the newest return and adds only later gifts',()=>
   assert.equal(position.gst.unstated,1,'a return that leaves GST blank has not said it is zero');
   assert.deepEqual(exemptionPositions([],{today:'2027-01-01'}),[],'nothing recorded is not a full exemption');
 });
+test('whoever made an irrevocable trust is listed with nothing recorded, never as unused',()=>{
+  const by=(text,revocable=1)=>({id:text,...trust('Sample Example Trust',{revocable,terms:{grantor:term(text)}})});
+  const names=records=>exemptionPositions(records,{today:'2027-01-01'}).map(position=>[position.donor,position.recorded]);
+  assert.deepEqual(names([by('Alex Sample creates the trust.'),by('Alex Q. Sample'),by('Blair Example Sample and Casey Sample')]),
+    [['Alex Sample',false],['Blair Example Sample',false],['Casey Sample',false]]);
+  assert.deepEqual(names([by('Alex Sample',2),by('The person named in Schedule A')]),[],'a revocable trust uses no exemption, and no name is guessed');
+  assert.deepEqual(names([by('Alex Sample'),{row:'gift',donor:'Alex Sample',to:'A trust',date:'2025-05-01',amount:1,used:1,gst:null}]),[['Alex Sample',true]]);
+});
 test('a reading keeps what it was asked for, and arithmetic is done here',()=>{
   const read=parsePlanningReading({document:'return',trust:null,gifts:[{donor:'A',to:'B',date:'bad',amount:1}],
     returns:[{donor:'Alex Sample',year:2024,prior:4000000,current:'1,250,000',gstPrior:null,gstCurrent:null},{donor:'Blair',year:2024,prior:null,current:null}]});

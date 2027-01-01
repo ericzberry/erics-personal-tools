@@ -215,6 +215,12 @@ export const donorKey=name=>{
   const parts=String(name||'').toLowerCase().replace(/[.,]/g,'').split(/\s+/).filter(part=>part&&!/^(jr|sr|ii|iii|iv)$/.test(part));
   return parts.length>1?`${parts[0]} ${parts.at(-1)}`:parts[0]||'';
 };
+// The people who created a trust, where its grantor term opens with their
+// names: "Alex Sample and Blair Sample create…" is two, and a sentence that
+// opens any other way names nobody rather than guessing.
+const PERSON="[\\p{Lu}][\\p{L}.'’-]*(?:\\s+[\\p{Lu}][\\p{L}.'’-]*){1,3}";
+const NAMED=new RegExp(`^(${PERSON})(?:\\s+and\\s+(${PERSON}))?`,'u');
+export const grantorsOf=trust=>(NAMED.exec(trust.terms?.grantor?.text||'')||[]).slice(1).filter(Boolean);
 // A gift tax return states what had been used through its year, so the newest
 // one is where the count starts and only later gifts are added to it. A gift
 // whose exemption nobody stated is counted as unknown, never as none.
@@ -225,6 +231,13 @@ export function exemptionPositions(records,{today=new Date().toISOString().slice
     if(!people.has(key))people.set(key,{key,donor:record.donor,returns:[],gifts:[]});
     people.get(key)[record.row==='return'?'returns':'gifts'].push(record);
   }
+  // Whoever made an irrevocable trust has an exemption to account for, so they
+  // are listed before any gift is: what they used is then not recorded, which
+  // is neither nothing used nor all of it left.
+  for(const trust of trustsOf(records))if(trust.revocable===1)for(const donor of grantorsOf(trust)){
+    const key=donorKey(donor);
+    if(!people.has(key))people.set(key,{key,donor,returns:[],gifts:[]});
+  }
   return [...people.values()].map(({key,donor,returns,gifts})=>{
     const filed=returns[0]||null,later=gifts.filter(gift=>!filed||Number(gift.date.slice(0,4))>filed.year);
     const count=(field,base)=>{
@@ -232,7 +245,7 @@ export function exemptionPositions(records,{today=new Date().toISOString().slice
       const used=Math.round(((base||0)+later.reduce((total,gift)=>total+(gift[field]||0),0))*100)/100;
       return {used,unstated,remaining:Math.max(0,Math.round((figures.lifetime-used)*100)/100)};
     };
-    return {key,donor,through:filed?.year||0,later:later.length,lifetime:count('used',filed?filed.used:0),gst:count('gst',filed?filed.gst:0)};
+    return {key,donor,recorded:!!(filed||later.length),through:filed?.year||0,later:later.length,lifetime:count('used',filed?filed.used:0),gst:count('gst',filed?filed.gst:0)};
   }).sort((a,b)=>a.donor.localeCompare(b.donor));
 }
 

@@ -59,10 +59,21 @@ it equal to the basic exclusion. New York's cliff is 105% of its exclusion.
 
 Used is the newest return's figure plus gifts made in later years. A gift with
 no stated exemption is **Not stated**, never zero, and what is left then reads
-**at most**. With nothing recorded for someone, no remaining figure is shown.
+**at most**. The published figures are headed as the year's **limit per person**,
+because alone they read as used or left. Whoever a saved irrevocable trust names
+first as its grantor is listed with used as **Not recorded** until a gift or
+return is added, and no remaining figure is shown.
 A Form 709's prior and current amounts are read separately and added here.
 
 These are records and arithmetic, not advice.
+
+## Adding records from outside the app
+
+`node tools-api/scripts/planning.mjs list | show UUID | save FILE [--confirm]`
+puts a record through the same validator. The file carries its own UUID, stays
+out of the repository, and is only checked until `--confirm`. Without the
+revision `show` prints, a save creates and never overwrites. Read a trust's
+terms from the document itself and keep the article each came from.
 
 Checks: `tests/planning-data.test.js`, `tests/planning-tool.test.js`,
 `tools-api/tests/planning.test.js`. Synthetic screens:

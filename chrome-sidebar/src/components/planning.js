@@ -83,8 +83,10 @@ export function TrustGroup({view,actions=[],extra=[],open=false,onToggle,onOpenL
 export const HeldFigure=total=>Figure({label:'Held in trust',value:money(total.total,total.currency)});
 
 const line=(title,value,meta='')=>RecordRow({title,figure:Amount(value),meta});
+// The law's figure, the same for everyone: a limit, and named as one, because
+// on its own it reads as what someone has used or has left.
 export function ExemptionFigures(figures){
-  return Section([GroupTitle(String(figures.year),{className:'record-group-title'}),
+  return Section([GroupTitle(`${figures.year} limit per person`,{className:'record-group-title'}),
     line('Lifetime gift and estate',figures.lifetime),
     line('Generation-skipping (GST)',figures.lifetime),
     line('Annual gift, per recipient',figures.annual),
@@ -95,6 +97,8 @@ export function ExemptionFigures(figures){
 // What one person has used and has left. Where a gift's exemption was never
 // stated, what is left is an upper bound, and the line says so.
 export function ExemptionPosition(position,figures){
+  const title=GroupTitle(position.donor,{className:'record-group-title group-title--name'});
+  if(!position.recorded)return Section([title,...['Lifetime','GST'].map(name=>RecordRow({title:`${name} used`,figure:'Not recorded'}))],{className:'record-group'});
   const from=[position.through?`${position.through} return`:'',position.later?`${position.later} ${position.through?'later ':''}gift${position.later===1?'':'s'}`:''].filter(Boolean).join(' and ');
   const pair=(name,entry)=>{
     const open=entry.unstated?`${entry.unstated} not stated`:'';
@@ -103,11 +107,11 @@ export function ExemptionPosition(position,figures){
     return [line(`${name} used`,entry.used,[from,open].filter(Boolean).join(' · ')),
       line(`${name} left`,entry.remaining,[`of ${figures.year}’s`,open?'at most':''].filter(Boolean).join(' · '))];
   };
-  return Section([GroupTitle(position.donor,{className:'record-group-title group-title--name'}),...pair('Lifetime',position.lifetime),...pair('GST',position.gst)],{className:'record-group'});
+  return Section([title,...pair('Lifetime',position.lifetime),...pair('GST',position.gst)],{className:'record-group'});
 }
 export const RecordRun=(title,rows)=>rows.length?Section([GroupTitle(title,{className:'record-group-title'}),...rows],{className:'record-group'}):null;
 export const giftDetail=gift=>[gift.date,gift.used===null?'exemption not stated':`${money(gift.used)} exemption`,gift.gst===null?'':`${money(gift.gst)} GST`].join(' · ').replace(/ · $/,'');
-export const EarlierYears=(current)=>Disclosure('Earlier years',[Stack([
+export const EarlierYears=(current)=>Disclosure('Limits in earlier years',[Stack([
   ...['Year','Lifetime','Annual','New York'].map(name=>Label(name,{className:'planning-year-head'})),
   ...EXEMPTIONS.filter(entry=>entry.year<current).flatMap(entry=>[Label(String(entry.year)),Amount(entry.lifetime),Amount(entry.annual),Amount(entry.newYork)])
 ],{className:'planning-years'})]);

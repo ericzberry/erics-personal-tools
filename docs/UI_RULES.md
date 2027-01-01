@@ -694,8 +694,10 @@ value not set*, rather than printing a zero, leaving the slot empty, or
 standing the headline allowance in for the amount. *From the rewards
 overhaul: "it's not getting my data" — a credit whose remaining amount had been
 dropped on the way to the cloud read as the whole allowance, and looked like
-data.* Look at every figure on a changed screen and ask which of the four it
-is.
+data.* A limit set by law is a fifth: Financial planning headed the lifetime
+exemption with the year alone, and the owner could not tell whether it was
+"remaining or used". Look at every figure on a changed screen and ask which of
+these it is.
 
 **UI-53 — conditional value stays out of the headline.** *By eye; the
 arithmetic is enforced in `tests/purchase-data.test.js`.* A total is what holds

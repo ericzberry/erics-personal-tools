@@ -1,7 +1,7 @@
 // Local synthetic fixture for Financial planning. Not copied into release
 // builds. The controller, view and styles are the real modules; the trusts,
 // the ledger, the vault and the reading are synthetic. `?state=empty` opens it
-// before anything is recorded.
+// before anything is recorded, and `?state=trusts` with trusts but no gifts.
 import {mountPlanning} from '../src/planning.js';
 import {markRef} from '../src/finance-data.js';
 import {normalizePlanning,parsePlanningReading} from '../src/planning-data.js';
@@ -32,6 +32,7 @@ let records=new URLSearchParams(location.search).get('state')==='empty'?[]:[
   {id:'g1',revision:'r1',...normalizePlanning({row:'gift',donor:'Alex Sample',to:'Sample AB 2021 Irrevocable Family Trust',date:'2025-03-02',amount:1250000,used:1231000,gst:1250000})},
   {id:'g2',revision:'r1',...normalizePlanning({row:'gift',donor:'Blair Sample',to:'Sample CD Irrevocable Descendants Trust',date:'2024-11-20',amount:2000000})},
   {id:'r1',revision:'r1',...normalizePlanning({row:'return',donor:'Alex Q. Sample',year:2024,used:9340000,gst:5000000,docs:[{id:'1SyntheticReturnFileId',name:'2024 Form 709.pdf',kind:6}]})}];
+if(new URLSearchParams(location.search).get('state')==='trusts')records=records.filter(record=>record.row==='trust');
 mountPlanning(document.getElementById('planning-root'),{vault,today:()=>'2027-01-01',credentials:{get:async()=>'synthetic'},openFinance(){},
   finance:{request:async()=>({records:ledger})},
   offline:{request:async(token,path,{method,value}={})=>{

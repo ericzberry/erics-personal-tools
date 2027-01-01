@@ -497,6 +497,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   `finance-imports.sql` is the one-time additive upgrade that gives the four
   dated finance tables their `import_id` column on a database made before it
   (with `finance-capital-unfunded.sql` and `finance-holding-firm.sql`, one of the three `ALTER` files).
+- `scripts/planning.mjs` — agent-operated Financial planning intake: `list`, `show UUID`, `save FILE [--confirm]`; same Keychain credential adapter.
 - `scripts/trips.mjs` — agent-operated saved research intake: `list`, `show UUID`, `save FILE [--confirm]`; uses the existing Keychain credential adapter.
 - `scripts/publish-release.js` — publishes a release version to D1 (required step of
   every app release). `scripts/backup.mjs` — the backup from a terminal: status,
