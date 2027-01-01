@@ -660,6 +660,10 @@ export const VALUATION_ID=/^r([1-9]\d{0,3})-(\d{8})$/;
 // answers is the firm's: how much of what UBS holds now did UBS earn, and how
 // much was simply handed to it. `f5-20260910` is UBS on 10 September.
 export const FLOW_ID=/^f([1-9]\d{0,1})-(\d{8})$/;
+// What everything came to on a day before the ledger existed, as the owner's own
+// records stated it. There are no figures under it, so it belongs to no
+// portfolio: `t20230508` is the whole of 8 May 2023.
+export const TOTAL_ID=/^t(\d{8})$/;
 // One accepted reading: what was read, and every figure it put in the ledger.
 // Numbered by the millisecond it was accepted, so the number is also when, and
 // a larger number is a later import on any device.
@@ -671,6 +675,7 @@ export const capitalRef=entry=>`h${entry.holding}-${dateNumber(entry.asOf)}`;
 export const propertyRef=number=>`r${number}`;
 export const valuationRef=entry=>`r${entry.property}-${dateNumber(entry.asOf)}`;
 export const flowRef=entry=>`f${entry.firm}-${dateNumber(entry.asOf)}`;
+export const totalRef=entry=>`t${dateNumber(entry.asOf)}`;
 export const importRef=number=>`i${number}`;
 export const recordRef=record=>record.row==='portfolio'?portfolioRef(record.number)
   :record.row==='import'?importRef(record.number)
@@ -679,6 +684,7 @@ export const recordRef=record=>record.row==='portfolio'?portfolioRef(record.numb
   :record.row==='property'?propertyRef(record.number)
   :record.row==='valuation'?valuationRef(record)
   :record.row==='flow'?flowRef(record)
+  :record.row==='total'?totalRef(record)
   :markRef(record);
 export function parseRef(ref){
   const portfolio=PORTFOLIO_ID.exec(ref||'');
@@ -693,6 +699,8 @@ export function parseRef(ref){
   if(valuation)return {row:'valuation',property:Number(valuation[1]),asOf:dateText(valuation[2])};
   const flow=FLOW_ID.exec(ref||'');
   if(flow)return {row:'flow',firm:Number(flow[1]),asOf:dateText(flow[2])};
+  const total=TOTAL_ID.exec(ref||'');
+  if(total)return {row:'total',asOf:dateText(total[1])};
   const imported=IMPORT_ID.exec(ref||'');
   if(imported)return {row:'import',number:Number(imported[1])};
   const mark=MARK_ID.exec(ref||'');
@@ -716,7 +724,7 @@ const provenance=input=>{
 // changed it, the amount and the import it replaced when there was one, and the
 // lines of the source it was added up from. Absent rather than null, so a line
 // is as short as what happened.
-const TRAILED=['mark','capital','valuation','flow'];
+const TRAILED=['mark','capital','valuation','flow','total'];
 const trailFigure=(value,label)=>{
   const number=Number(value);
   if(!['number','string'].includes(typeof value)||value===''||!Number.isFinite(number)||Math.abs(number)>MAX_VALUE)fail(`Enter ${label}.`);
@@ -849,6 +857,15 @@ export function normalizeFinance(input,previous={}){
     if(!cents)fail('Enter how much was added or taken out.');
     return {row:'flow',firm,asOf:date(get('asOf'),'date',true),amount:cents,importId:provenance(input)};
   }
+  // A past total, in the columns the owner kept it in. `amount` is the one every
+  // date has and the one the graph draws; `marked` is the same total with
+  // private positions at their marks, null where it was not stated; `withTl` is
+  // his total including TL, which the ledger does not hold.
+  if(row==='total'){
+    const optional=(key,label)=>given(get(key))?amount(get(key),label):null;
+    return {row:'total',asOf:date(get('asOf'),'as-of date',true),amount:amount(get('amount'),'the net worth'),
+      marked:optional('marked','the marked net worth'),withTl:optional('withTl','the net worth including TL'),importId:provenance(input)};
+  }
   if(row!=='mark')fail('Unknown ledger row.');
   const cls=Number(get('class'));
   if(!assetClass(cls))fail('Choose an asset class.');
@@ -873,6 +890,7 @@ export const capitalOf=records=>counted(records).filter(record=>record.row==='ca
 export const propertiesOf=records=>counted(records).filter(record=>record.row==='property').sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
 export const valuationsOf=records=>counted(records).filter(record=>record.row==='valuation');
 export const flowsOf=records=>counted(records).filter(record=>record.row==='flow').sort((a,b)=>a.asOf.localeCompare(b.asOf)||a.firm-b.firm);
+export const totalsOf=records=>counted(records).filter(record=>record.row==='total').sort((a,b)=>a.asOf.localeCompare(b.asOf));
 export const importsOf=records=>counted(records).filter(record=>record.row==='import').sort((a,b)=>b.number-a.number);
 export const importOf=(records,number)=>number?importsOf(records).find(entry=>entry.number===Number(number))||null:null;
 export const importName=entry=>entry?.name||importKind(entry?.kind)?.label||'';
@@ -927,6 +945,7 @@ export function trailSubject(ref,records,{firmName=firmId}={}){
   if(at.row==='capital')return {what:named('holding',at.holding)||`Investment ${at.holding}`,asOf:at.asOf};
   if(at.row==='valuation')return {what:named('property',at.property)||`Property ${at.property}`,asOf:at.asOf};
   if(at.row==='flow')return {what:`Cash in or out · ${firmName(at.firm)||`Firm ${at.firm}`}`,asOf:at.asOf};
+  if(at.row==='total')return {what:'Net worth',asOf:at.asOf};
   return {what:ref,asOf:''};
 }
 const sum=values=>Math.round(values.reduce((total,value)=>total+value,0)*100)/100;
@@ -1369,8 +1388,14 @@ function readingDates(records,{currency,since}){
   const dates=[...new Set([...marks.map(mark=>mark.asOf),...statements.map(entry=>entry.asOf),...readings.map(entry=>entry.asOf)].map(asOf=>fromHistoryStart(asOf,since)))].sort();
   return dates;
 }
+// Past totals come first and the ledger takes over from its own first reading:
+// a total stated from memory never stands beside, or over, one added up from
+// figures. They are in dollars, the only currency the owner kept them in, and
+// `stated` says the whole is known though no figure is.
 export function netWorthSeries(records,{currency='USD',since=HISTORY_START}={}){
-  return readingDates(records,{currency,since}).map(asOf=>{
+  const dates=readingDates(records,{currency,since});
+  const past=currency==='USD'?totalsOf(records).filter(total=>!dates.length||total.asOf<dates[0]):[];
+  return [...past.map(total=>({asOf:total.asOf,figures:0,stated:true,net:total.amount})),...dates.map(asOf=>{
     const live=figuresOn(records,{currency,when:asOf});
     return {
       asOf,figures:live.length,
@@ -1378,7 +1403,7 @@ export function netWorthSeries(records,{currency='USD',since=HISTORY_START}={}){
       liabilities:sum(live.filter(mark=>classSide(mark.class)==='liability').map(mark=>mark.amount)),
       net:sum(live.map(signed))
     };
-  });
+  })];
 }
 
 // The ledger as it is read: each portfolio, with its live figure per class and

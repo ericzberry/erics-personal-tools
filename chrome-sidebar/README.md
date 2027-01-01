@@ -4398,3 +4398,14 @@ Travel research focuses destination/date/guest fields before filling and reads
 their labeled current values on the next step. Unrelated text and credential
 values remain excluded. A changed field invalidates a stale action. Regression
 tests cover focus, changed values, and private-field exclusion.
+
+## Net worth from before the ledger (0.6.315 / mobile 0.1.258)
+
+Net worth on dates before 2026 Q3 is kept as a stated total, one per date in
+`finance_totals`, and draws the line back past the ledger's first reading. The
+ledger's own figures take over from that reading, so the two never stand side by
+side. A stated total has no figures under it and is added to nothing. Chart
+dates are also spaced by where they fall in time, so two neighbouring quarters no
+longer print over each other. Apply `finance-schema.sql` before deploying.
+Checked in `tests/finance-data.test.js`, `tests/finance-overview.test.js` and
+`tools-api/tests/finance.test.js`. Archive: `release/erics-sidebar-0.6.315.zip`.

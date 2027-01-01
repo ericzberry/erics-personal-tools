@@ -742,7 +742,7 @@ revisions. Finance uses the same device adapter over six relational tables:
 keyed by the three that identify a figure), and the two pairs that do not reduce
 to a figure — `finance_holdings`/`finance_capital` and
 `finance_properties`/`finance_valuations`, plus `finance_flows` for cash in and
-out. All of them travel as one record stream, so one offline queue and one set
+out, and `finance_totals` for net worth on dates before the ledger existed. All of them travel as one record stream, so one offline queue and one set
 of conflict rules cover every row.
 
 How each figure got there is kept too, compactly. `finance_imports` holds one

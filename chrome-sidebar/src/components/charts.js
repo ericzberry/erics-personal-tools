@@ -47,7 +47,7 @@ export function LineChart({points=[],format=String,short=format,label='',height=
   // Ticks that round to the same words say nothing, so they are written as
   // finely as it takes to tell them apart. A `short` with one way of writing a
   // value ignores the second argument.
-  const named=[undefined,2,3,4].map(digits=>ticks.map(tick=>short(tick,digits)))
+  const written=[undefined,2,3,4].map(digits=>ticks.map(tick=>short(tick,digits)))
     .find((names,index)=>index===3||new Set(names).size===names.length);
   const low=ticks[0],high=ticks.at(-1),range=high-low||1;
   const xs=points.map((point,index)=>point.x??index);
@@ -58,7 +58,7 @@ export function LineChart({points=[],format=String,short=format,label='',height=
   const plot=Stack([],{className:'line-chart-plot',style:`--chart-height:${height}px`});
   // The grid is recessive: a hairline per tick, its value set small at the
   // left edge just above it rather than in a column of its own.
-  plot.append(...ticks.map((tick,index)=>Stack([Label(named[index],{className:'line-chart-tick'})],
+  plot.append(...ticks.map((tick,index)=>Stack([Label(written[index],{className:'line-chart-tick'})],
     {className:'line-chart-grid',style:`top:${top(tick).toFixed(3)}%`,'aria-hidden':'true'})));
   const drawing=svg('svg',{viewBox:'0 0 100 100',preserveAspectRatio:'none',class:'line-chart-svg','aria-hidden':'true',focusable:'false'});
   const coords=points.map(point=>[left(point),top(point.value)]);
@@ -125,7 +125,18 @@ export function LineChart({points=[],format=String,short=format,label='',height=
   // A narrow chart names every other one of those again; `data-step` says
   // which, and the first and the last are always named.
   const every=axis==='ends'?Math.max(1,points.length-1):Math.ceil(points.length/6);
-  const shown=points.map((point,index)=>!(index%every)||index===points.length-1);
+  // Counting is not enough where readings are unevenly spaced in time — a year
+  // apart, then a quarter — so a label also needs room after the last one named
+  // and before the end.
+  const ROOM=14;
+  let named=0;
+  const shown=points.map((point,index)=>{
+    if(index===0||index===points.length-1)return true;
+    const at=left(point);
+    if(index%every||at-named<ROOM||100-at<ROOM)return false;
+    named=at;
+    return true;
+  });
   let count=0;
   const labels=Stack(points.map((point,index)=>Label(point.label,{className:'line-chart-label',
     style:`left:${left(point).toFixed(3)}%`,

@@ -472,7 +472,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
 - Schema: `schema.sql` (`ai_connections`, `rewards_wallet`), `travel-schema.sql`
   (`travel_records`), `trips-schema.sql` (`trip_records`, additive upgrade and expiry index), `people-schema.sql` (`people_records`, additive upgrade), `cards-schema.sql` (`card_records`), `finance-schema.sql`
   (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`,
-  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_imports`), `personal-schema.sql` (`personal_records`), `health-schema.sql` (`health_records`),
+  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `personal-schema.sql` (`personal_records`), `health-schema.sql` (`health_records`),
   `reminders-schema.sql` (`reminder_records`), `gifts-schema.sql` (`gift_records`), `sizes-schema.sql` (`size_records`),
   `replacements-schema.sql` (`replacement_records`), `clearing-schema.sql` (`clearing_records`),
   `wallet-schema.sql` (`wallet_records`),

@@ -161,6 +161,12 @@ the empty table to a database made before it existed and touches nothing else,
 and it must be applied before a Worker that reads it is deployed, because the
 ledger's read joins it.
 
+`finance_totals` holds net worth on dates before the ledger existed, as the
+owner stated it: one row per date at `/v1/finance/t<date>`, with the total and,
+where stated, the marked total and the total including TL. It only extends the
+net worth line back past the ledger's first reading. Additive in the same way,
+and also applied before the Worker that reads it.
+
 ## Subscriptions and attention
 
 Apply the additive `subscriptions-schema.sql` upgrade to the existing D1 database

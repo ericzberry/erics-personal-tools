@@ -62,6 +62,12 @@ const valuationRecord=row=>({id:`r${row.property}-${row.as_of}`,row:'valuation',
 const flowRecord=row=>({id:`f${row.firm}-${row.as_of}`,row:'flow',revision:String(row.cents),
   firm:row.firm,asOf:dateText(row.as_of),amount:fromCents(row.cents),importId:traced(row)});
 
+// What everything came to on a day before the ledger existed. Its own numbers
+// are its revision, as everywhere else here.
+const totalRecord=row=>({id:`t${row.as_of}`,row:'total',revision:`${row.cents}:${row.marked??''}:${row.with_tl??''}`,
+  asOf:dateText(row.as_of),amount:fromCents(row.cents),marked:row.marked===null?null:fromCents(row.marked),
+  withTl:row.with_tl===null?null:fromCents(row.with_tl),importId:traced(row)});
+
 // An import: where it was read and what kind of thing it was, as codes in the
 // clear like a figure's firm, a fingerprint that says nothing about the
 // document, and everything that names anything — the file, the page, the
@@ -71,7 +77,7 @@ const importRecord=(row,value)=>({id:`i${row.id}`,row:'import',revision:String(r
   kind:row.kind,firm:row.firm,print:row.print,...value});
 
 export async function financeRecords(env){
-  const [portfolios,marks,holdings,capital,properties,valuations,flows,imports]=await Promise.all([
+  const [portfolios,marks,holdings,capital,properties,valuations,flows,totals,imports]=await Promise.all([
     env.DB.prepare('SELECT id, value, revision FROM finance_portfolios ORDER BY id').all(),
     env.DB.prepare('SELECT portfolio, class, firm, as_of, cents, import_id FROM finance_marks ORDER BY portfolio, class, firm, as_of DESC').all(),
     env.DB.prepare('SELECT id, portfolio, value, revision FROM finance_holdings ORDER BY id').all(),
@@ -79,6 +85,7 @@ export async function financeRecords(env){
     env.DB.prepare('SELECT id, portfolio, value, revision FROM finance_properties ORDER BY id').all(),
     env.DB.prepare('SELECT property, as_of, cents, debt, source, import_id FROM finance_valuations ORDER BY property, as_of DESC').all(),
     env.DB.prepare('SELECT firm, as_of, cents, import_id FROM finance_flows ORDER BY firm, as_of DESC').all(),
+    env.DB.prepare('SELECT as_of, cents, marked, with_tl, import_id FROM finance_totals ORDER BY as_of DESC').all(),
     env.DB.prepare('SELECT id, kind, firm, print, value FROM finance_imports ORDER BY id DESC').all()
   ]);
   const named=await Promise.all(portfolios.results.map(async row=>portfolioRecord(row,await decryptSettings(row.value,AAD(row.id),env))));
@@ -86,7 +93,7 @@ export async function financeRecords(env){
   const owned=await Promise.all(properties.results.map(async row=>propertyRecord(row,await decryptSettings(row.value,PROPERTY_AAD(row.id),env))));
   const read=await Promise.all(imports.results.map(async row=>importRecord(row,await decryptSettings(row.value,IMPORT_AAD(row.id),env))));
   return [...named,...marks.results.map(markRecord),...invested,...capital.results.map(capitalRecord),
-    ...owned,...valuations.results.map(valuationRecord),...flows.results.map(flowRecord),...read];
+    ...owned,...valuations.results.map(valuationRecord),...flows.results.map(flowRecord),...totals.results.map(totalRecord),...read];
 }
 
 export async function finance(request,env,readValue,json){
@@ -110,6 +117,7 @@ export async function finance(request,env,readValue,json){
   if(ref.row==='property')return json(await propertyRoute(request,env,readValue,ref));
   if(ref.row==='valuation')return json(await valuationRoute(request,env,readValue,ref));
   if(ref.row==='flow')return json(await flowRoute(request,env,readValue,ref));
+  if(ref.row==='total')return json(await totalRoute(request,env,readValue,ref));
   if(ref.row==='import')return json(await importRoute(request,env,readValue,ref));
   return json(await markRoute(request,env,readValue,ref));
 }
@@ -346,6 +354,32 @@ async function flowRoute(request,env,readValue,ref){
   return {record:flowRecord({firm:ref.firm,as_of,cents,import_id:value.importId})};
 }
 
+// A past total. Nothing owns it: it is the whole, on a day with no parts.
+async function totalRoute(request,env,readValue,ref){
+  const as_of=dateNumber(ref.asOf);
+  const previous=await env.DB.prepare('SELECT as_of, cents, marked, with_tl, import_id FROM finance_totals WHERE as_of = ?').bind(as_of).first();
+  if(request.method==='GET'){
+    if(!previous)fail(404,'Past total not found. Refresh your records.');
+    return {record:totalRecord(previous)};
+  }
+  const input=JSON.parse(await readValue(request));
+  if((previous?totalRecord(previous).revision:null)!==(input.revision??null))fail(409,'This changed on another device. Cancel your edits and refresh before trying again.');
+  if(request.method==='DELETE'){
+    if(!previous)return {ok:true};
+    await env.DB.prepare('DELETE FROM finance_totals WHERE as_of = ?').bind(as_of).run();
+    return {ok:true};
+  }
+  const value=normalizeFinance({...input,row:'total',asOf:ref.asOf});
+  const row={as_of,cents:toCents(value.amount),marked:value.marked===null?null:toCents(value.marked),
+    with_tl:value.withTl===null?null:toCents(value.withTl),import_id:value.importId};
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO finance_totals (as_of, cents, marked, with_tl, import_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(as_of) DO UPDATE SET cents = excluded.cents, marked = excluded.marked, with_tl = excluded.with_tl, import_id = excluded.import_id')
+      .bind(row.as_of,row.cents,row.marked,row.with_tl,row.import_id),
+    env.DB.prepare('DELETE FROM finance_totals WHERE as_of NOT IN (SELECT as_of FROM finance_totals ORDER BY as_of DESC LIMIT ?)').bind(MAX_DATES)
+  ]);
+  return {record:totalRecord(row)};
+}
+
 // The trail. An import is appended once and then only read: it is what
 // happened, and a record of what happened that could be edited afterwards
 // would not settle anything. Writing it again with the same number is a replay
@@ -375,7 +409,8 @@ async function importRoute(request,env,readValue,ref){
       AND id NOT IN (SELECT import_id FROM finance_marks WHERE import_id IS NOT NULL
         UNION SELECT import_id FROM finance_capital WHERE import_id IS NOT NULL
         UNION SELECT import_id FROM finance_valuations WHERE import_id IS NOT NULL
-        UNION SELECT import_id FROM finance_flows WHERE import_id IS NOT NULL)`).bind(MAX_IMPORTS)
+        UNION SELECT import_id FROM finance_flows WHERE import_id IS NOT NULL
+        UNION SELECT import_id FROM finance_totals WHERE import_id IS NOT NULL)`).bind(MAX_IMPORTS)
   ]);
   return {record:importRecord({id:ref.number,kind:value.kind,firm:value.firm,print:value.print},
     {name:value.name,note:value.note,lines:value.lines,made:value.made})};

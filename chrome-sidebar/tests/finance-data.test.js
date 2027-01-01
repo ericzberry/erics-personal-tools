@@ -1638,3 +1638,19 @@ test('an equity sleeve and a bond ladder are one liquid line, not two',()=>{
   assert.deepEqual(mixed.marks.map(mark=>classLabel(mark.class)).sort(),
     ['Fund investments','Liquid securities']);
 });
+
+// Totals from before the ledger draw the line back; the ledger's own readings
+// take over from its first, and no other currency borrows them.
+test('past totals come before the ledger and never beside it',async()=>{
+  const {quarterPoints,quarterChange}=await import('../src/components/finance.js');
+  const total=(asOf,amount)=>({...normalizeFinance({row:'total',asOf,amount}),id:`t${asOf.replaceAll('-','')}`});
+  const records=[{row:'portfolio',number:1,name:'Estate',kind:1,currency:'USD'},
+    {row:'mark',portfolio:1,class:1,firm:0,asOf:'2026-09-28',amount:130},
+    total('2026-06-28',120),total('2023-05-08',100),total('2026-12-01',999)];
+  const series=netWorthSeries(records);
+  assert.deepEqual(series.map(point=>[point.asOf,point.net]),[['2023-05-08',100],['2026-06-28',120],['2026-09-28',130]]);
+  const points=quarterPoints(series);
+  assert.deepEqual(points.map(point=>[point.label,point.complete]),[['2023 Q2',true],['2026 Q2',true],['2026 Q3',true]]);
+  assert.deepEqual(quarterChange(points),{amount:10,since:'2026 Q2'});
+  assert.deepEqual(netWorthSeries(records,{currency:'EUR'}),[]);
+});

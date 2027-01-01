@@ -6,6 +6,7 @@
 // desktop width and a phone's without anyone's own figures on the screen.
 //
 // ?state= picks one: `today` (one quarter read in full, so no line yet),
+// `stated` (two quarters behind them years of totals with no figures),
 // `year` (five quarters, so the line is drawn), `aging` (today's ledger with
 // part of it left behind — one trust unread since May, one fund's statement
 // from March, one house valued in January — so Sources and the totals have
@@ -14,7 +15,7 @@
 // houses) and `empty`. Ages are measured against a fixed day, so a state looks
 // the same whenever it is reviewed.
 import {mountFinance} from '../src/finance.js';
-import {markRef,capitalRef,holdingRef,propertyRef,valuationRef,flowRef} from '../src/finance-data.js';
+import {markRef,capitalRef,holdingRef,propertyRef,valuationRef,flowRef,totalRef} from '../src/finance-data.js';
 
 const vault={idleMs:900000,available:()=>true,unlocked:()=>true,touch(){},lock(){},
   async key(){return null;},async open(){return '';},async unlockWithRecoveryCode(){return null;},recoveryCode:()=>'EV1-SYNTHETIC'};
@@ -28,6 +29,8 @@ const capital=entry=>({unfunded:null,...entry,row:'capital',id:capitalRef(entry)
 const property=(number,portfolio,name,link='')=>({id:propertyRef(number),row:'property',revision:'r1',number,portfolio,name,link});
 const valuation=entry=>({...entry,row:'valuation',id:valuationRef(entry),revision:String(entry.value)});
 const flow=(firm,asOf,amount)=>({row:'flow',firm,asOf,amount,id:flowRef({firm,asOf}),revision:String(Math.round(amount*100))});
+
+const total=(asOf,amount)=>({row:'total',asOf,amount,marked:null,withTl:null,id:totalRef({asOf}),revision:String(amount)});
 
 const PORTFOLIOS=[
   portfolio(1,'Eric and Ariana Berry Estate',1),
@@ -92,6 +95,7 @@ function aging(){
 }
 const TODAY='2026-09-22';
 const STATES={
+  stated:[...ledger(['2026-09-30','2026-12-31']),total('2023-05-08',21400000),total('2024-05-10',23100000),total('2025-01-08',22900000),total('2025-05-12',24600000),total('2026-01-01',26300000),total('2026-06-28',27200000)],
   today:ledger(['2026-09-20']),
   aging:aging(),
   year:ledger(['2026-09-30','2026-12-31','2027-03-31','2027-06-30','2027-09-20']),

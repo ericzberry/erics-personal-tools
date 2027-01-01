@@ -643,13 +643,14 @@ export function quarterPoints(series,nearly=NEARLY_WHOLE){
   // A later reading in the same quarter replaces the earlier one in the map,
   // so each quarter keeps the last reading taken in it.
   const points=[...new Map(series.map(point=>[quarterOf(point.asOf),point])).values()];
-  const marked=points.map(point=>({...point,label:quarterOf(point.asOf),complete:point.figures>=whole,
+  const marked=points.map(point=>({...point,label:quarterOf(point.asOf),complete:!!point.stated||point.figures>=whole,
     x:Number(point.asOf.slice(0,4))*4+Math.floor((Number(point.asOf.slice(5,7))-1)/3)}));
   // History starts where most of the ledger had been read. Starting it at the
   // first quarter holding every figure the newest one has meant that one new
   // account erased every quarter before it; a quarter that is nearly whole is
-  // drawn, and says how much of the ledger it covers instead of a change.
-  return marked.slice(marked.findIndex(point=>point.figures>=whole*nearly));
+  // drawn, and says how much of the ledger it covers instead of a change. A
+  // past total the owner stated is whole by itself, with no figures to count.
+  return marked.slice(marked.findIndex(point=>point.stated||point.figures>=whole*nearly));
 }
 // What the newest full quarter did against the full quarter before it — the
 // one comparison worth leading with. Nothing until there are two to compare.

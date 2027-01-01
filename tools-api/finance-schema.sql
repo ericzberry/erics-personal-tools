@@ -159,6 +159,22 @@ CREATE TABLE IF NOT EXISTS finance_flows (
   PRIMARY KEY (firm, as_of)
 ) WITHOUT ROWID;
 
+-- What everything came to on a day before the ledger existed, from the owner's
+-- own records: the date as YYYYMMDD and whole cents. `cents` is the total every
+-- date has; `marked` (private positions at their marks) and `with_tl` (the
+-- total including TL) are NULL where he did not state them. No figures stand
+-- under it, so it is never added to anything: it only draws the net worth line
+-- back past the ledger's first reading.
+--
+-- Additive, as finance_flows is: applying this file again is the upgrade.
+CREATE TABLE IF NOT EXISTS finance_totals (
+  as_of INTEGER PRIMARY KEY,
+  cents INTEGER NOT NULL,
+  marked INTEGER,
+  with_tl INTEGER,
+  import_id INTEGER
+);
+
 -- How a figure got here. One row per accepted reading — a page read, a
 -- statement dropped in, a figure typed by hand, a Zestimate, a statement filed
 -- by the intake scripts — written once, after the rows it lists have been

@@ -276,3 +276,12 @@ test('cash is recorded against a firm, one way or the other, and a second moveme
   await settle(()=>/now comes to/.test(document.getElementById('finance-status').textContent));
   tool.stop();
 });
+
+test('dates a quarter apart after years do not print over each other',()=>{
+  const xs=[8093,8097,8100,8101,8104,8105,8106,8107];
+  const chart=LineChart({label:'x',points:xs.map((x,index)=>({label:`q${x}`,value:index+1,x}))});
+  const at=[...chart.querySelectorAll('.line-chart-label')].filter(label=>!label.hasAttribute('hidden'))
+    .map(label=>Number(/left:([\d.]+)%/.exec(label.getAttribute('style'))[1]));
+  assert.deepEqual([at[0],at.at(-1)],[0,100]);
+  at.slice(1).forEach((value,index)=>assert.ok(value-at[index]>=14,`${at[index]} and ${value}`));
+});

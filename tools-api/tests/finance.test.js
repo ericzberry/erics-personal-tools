@@ -575,3 +575,17 @@ test('finance-imports.sql upgrades a populated ledger without touching a figure'
   assert.throws(()=>sql.exec(readFileSync(new URL('../finance-imports.sql',import.meta.url),'utf8')),/duplicate column/);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM finance_marks').get().n,1);
 });
+
+test('a past total keeps the columns it was stated in, one row per date',async()=>{
+  const {sql,env}=environment('finance-schema.sql');
+  sql.exec(readFileSync(new URL('../finance-schema.sql',import.meta.url),'utf8'));
+  const put=(ref,value)=>request(env,`/v1/finance/${ref}`,'PUT',value);
+  const first=(await (await put('t20230508',{amount:100.25,withTl:150,revision:null})).json()).record;
+  assert.deepEqual(first,{id:'t20230508',row:'total',revision:'10025::15000',asOf:'2023-05-08',amount:100.25,marked:null,withTl:150,importId:null});
+  assert.equal((await put('t20230508',{amount:5,revision:null})).status,409);
+  assert.equal((await put('t20230508',{amount:101,marked:102,revision:first.revision})).status,200);
+  const records=(await (await request(env,'/v1/finance')).json()).records;
+  assert.deepEqual(records.map(record=>[record.id,record.amount,record.marked,record.withTl]),[['t20230508',101,102,null]]);
+  assert.equal((await request(env,'/v1/finance/t20230508','DELETE',{revision:records[0].revision})).status,200);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM finance_totals').get().n,0);
+});
