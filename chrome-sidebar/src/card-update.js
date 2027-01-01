@@ -15,13 +15,14 @@ import {issuerPage} from './issuer-page.js';
 import {cancelledCard} from './card-data.js';
 import {offerExpiry} from './purchase-data.js';
 import {perkArea} from './perk-data.js';
+import {AMEX_BENEFITS} from './benefit-setup.js';
 
 // The owner's own choice, 2026-12-31: up to 15 American Express offers a run,
 // over all of its cards together, counting an attempt that did not save.
 export const AMEX_ADD_LIMIT = 15;
 export const ISSUERS = Object.freeze([
   {id: 'amex', label: 'Amex', program: 'amex-offers', site: 'membership-rewards', holds: /american express|\bamex\b/i,
-    origin: 'https://global.americanexpress.com', start: 'https://global.americanexpress.com/card-benefits/view-all', limit: AMEX_ADD_LIMIT, pause: 8000},
+    origin: 'https://global.americanexpress.com', start: AMEX_BENEFITS, home: 'https://global.americanexpress.com/dashboard', limit: AMEX_ADD_LIMIT, pause: 8000},
   {id: 'chase', label: 'Chase', program: 'chase-offers', site: 'ultimate-rewards', holds: /\bchase\b|j\.?\s?p\.?\s?morgan/i,
     origin: 'https://secure.chase.com', start: 'https://secure.chase.com/web/auth/dashboard', limit: Infinity, pause: 5000}
 ]);
@@ -45,26 +46,27 @@ export function addOrder(offers) {
 class Stopped extends Error {constructor(kind, message) {super(message); this.kind = kind;}}
 const BANKING = /\b(checking|savings?|money market|brokerage|investments?|loan|mortgage|cd)\b/i;
 
-export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [], signal, onProgress = () => {}, onText = async () => {}, onOffers = async () => {},
-  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), patience = 30} = {}) {
-  const result = {issuer: issuer.id, label: issuer.label, status: 'done', message: '', added: 0, left: 0, cards: 0, unread: 0};
-  let tab = null, budget = issuer.limit;
+// An issuer's tab and the steps taken in it, one at a time and only over the
+// session already there. `strict` ends at the first error the page shows, which
+// is what adding offers needs; only opening a page can wait for it to settle.
+function issuerTab(issuer, {api, signal, sleep, patience, strict = true, again = 'press Update cards again'}) {
+  const site = {tab: null};
   const halt = () => {if (signal?.aborted) throw new Stopped('stopped', 'Stopped.');};
   const pause = async ms => {for (let left = ms; left > 0; left -= 500) {halt(); await sleep(Math.min(500, left));} halt();};
   const call = async args => {
     halt();
-    const now = await api.tabs.get(tab.id).catch(() => null);
+    const now = await api.tabs.get(site.tab.id).catch(() => null);
     if (!now) throw new Stopped('stopped', `The ${issuer.label} tab was closed.`);
     let host = ''; try {host = new URL(now.url).hostname;} catch {/* Still loading. */}
     // The page is only ever the issuer's own.
     if (!/(^|\.)(americanexpress|chase)\.com$/.test(host) || now.status === 'loading') return {loading: true};
-    try {return (await api.scripting.executeScript({target: {tabId: tab.id}, func: issuerPage, args: [{issuer: issuer.id, ...args}]}))?.[0]?.result || {loading: true};}
+    try {return (await api.scripting.executeScript({target: {tabId: site.tab.id}, func: issuerPage, args: [{issuer: issuer.id, ...args}]}))?.[0]?.result || {loading: true};}
     catch {return {loading: true};}
   };
   const look = async () => {
     const page = await call({op: 'look'});
-    if (page.signedOut) throw new Stopped('signin', `Sign in to ${issuer.label}, then press Update cards again.`);
-    if (page.trouble) throw new Stopped('trouble', `${issuer.label} showed an error, so I stopped there.`);
+    if (page.signedOut) throw new Stopped('signin', `Sign in to ${issuer.label}, then ${again}.`);
+    if (strict && page.trouble) throw new Stopped('trouble', `${issuer.label} showed an error, so I stopped there.`);
     return page;
   };
   const until = async (ready, what) => {
@@ -87,24 +89,33 @@ export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [
   // Chase's pages differ only after the #, so going to its first page is not a
   // fresh one until it is reloaded.
   const start = async () => {
-    await api.tabs.update(tab.id, {url: issuer.start});
-    if (issuer.id === 'chase') {await pause(500); await api.tabs.reload(tab.id);}
+    await api.tabs.update(site.tab.id, {url: issuer.start});
+    if (issuer.id === 'chase') {await pause(500); await api.tabs.reload(site.tab.id);}
     await pause(2000);
   };
   const chooserOpen = async () => {
-    await until(found => !!found.card, 'your cards');
+    await until(found => found.chooser, 'your cards');
     await call({op: 'open'});
     await pause(1000);
     return (await until(found => found.options.length > 0, 'your list of cards')).options;
   };
   const choose = async card => {
-    if ((await until(found => !!found.card, 'your cards')).card !== card.digits) {
+    if ((await until(found => found.chooser, 'your cards')).card !== card.digits) {
       await chooserOpen();
       if (!(await call({op: 'choose', digits: card.digits})).ok) throw new Stopped('trouble', `${issuer.label} did not list ${card.name}.`);
       await until(found => found.card === card.digits && !found.cancelled, card.name);
     }
     await pause(3000);
   };
+  return Object.assign(site, {halt, pause, call, look, until, go, start, chooserOpen, choose});
+}
+
+export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [], signal, onProgress = () => {}, onText = async () => {}, onOffers = async () => {},
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), patience = 30} = {}) {
+  const result = {issuer: issuer.id, label: issuer.label, status: 'done', message: '', added: 0, left: 0, cards: 0, unread: 0};
+  let budget = issuer.limit;
+  const site = issuerTab(issuer, {api, signal, sleep, patience});
+  const {pause, call, look, until, go, start, chooserOpen, choose} = site;
   const openOffers = async () => {
     if (issuer.id === 'amex') {await go('Rewards & Benefits'); await go('View Offers');}
     else {await go('Benefits & travel'); await go('Chase Offers');}
@@ -126,7 +137,7 @@ export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [
     for (let turn = 0; turn < 10; turn++) {
       const page = await look();
       if (page.listing && page.card === card.digits) return;
-      if (!page.loading && !page.listing) await api.tabs.goBack(tab.id).catch(() => {});
+      if (!page.loading && !page.listing) await api.tabs.goBack(site.tab.id).catch(() => {});
       await pause(1500);
     }
     throw new Stopped('trouble', `${issuer.label} did not go back to its offers.`);
@@ -170,7 +181,7 @@ export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [
   };
   try {
     onProgress(`Opening ${issuer.label}…`);
-    tab = await api.tabs.create({url: issuer.start, active: true});
+    site.tab = await api.tabs.create({url: issuer.start, active: true});
     if (issuer.id === 'chase') await openOffers();
     const cards = (await chooserOpen()).filter(option => !option.cancelled && !BANKING.test(option.name)
       && !cancelledCard(`${option.name} ending in ${option.digits}`, entries)
@@ -190,7 +201,7 @@ export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [
       result.cards++;
     }
     if (issuer.id === 'chase') {
-      await api.tabs.update(tab.id, {url: `${issuer.start}#/dashboard/benefits/hub`});
+      await api.tabs.update(site.tab.id, {url: `${issuer.start}#/dashboard/benefits/hub`});
       await pause(3000);
       for (const card of cards) {
         // Their benefits page is a bonus: the offers are already on.
@@ -198,7 +209,7 @@ export async function updateIssuer(issuer, {api = globalThis.chrome, entries = [
         catch (error) {if (!(error instanceof Stopped) || error.kind !== 'trouble') throw error; result.unread++; break;}
       }
     }
-    await api.tabs.remove(tab.id).catch(() => {});
+    await api.tabs.remove(site.tab.id).catch(() => {});
   } catch (error) {
     // The tab stays where it stopped, so the owner can sign in or see why.
     result.status = error instanceof Stopped ? error.kind : 'trouble';
@@ -214,4 +225,52 @@ export async function updateCards({entries = [], ...options}) {
     results.push(await updateIssuer(issuer, {entries, ...options}));
   }
   return results;
+}
+
+// Opens the issuer's page for setting one benefit up: the card it is on, then
+// the benefit's own details, where the owner presses Enroll. It stops there.
+// The tab is the owner's from the start, so it is never closed, and where they
+// are signed out it waits for them to sign in rather than asking for another
+// press.
+export const SIGN_IN_WAIT = 300;
+export async function openSetup({name, digits = '', card = '', issuer: id = 'amex'}, {api = globalThis.chrome, signal, onProgress = () => {},
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), patience = 30} = {}) {
+  const issuer = ISSUERS.find(item => item.id === id);
+  const site = issuerTab(issuer, {api, signal, sleep, patience, strict: false, again: 'press it again'});
+  const {pause, call, until, chooserOpen, choose} = site;
+  try {
+    onProgress(`Opening ${name}…`);
+    // From the front page, never the benefits page itself: opened on a canceled
+    // card that one shows an error, and can go on showing it for the next card.
+    site.tab = await api.tabs.create({url: issuer.home, active: true});
+    let asked = false;
+    for (let turn = 0; ; turn++) {
+      const now = await call({op: 'look'});
+      if (now.chooser) break;
+      if (now.signedOut && !asked) {asked = true; turn = 0; onProgress(`Sign in to ${issuer.label} to go on to ${name}.`);}
+      if (turn >= (asked ? SIGN_IN_WAIT : patience)) throw new Stopped('trouble', asked ? `Sign in to ${issuer.label}, then press it again.` : `${issuer.label} did not show your cards.`);
+      await pause(1000);
+    }
+    onProgress(`Opening ${name}…`);
+    const open = (await chooserOpen()).filter(option => !option.cancelled);
+    const plain = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const found = digits ? open.filter(option => option.digits.endsWith(digits)) : open.length === 1 ? open : open.filter(option => plain(option.name) === plain(card));
+    if (found.length !== 1) throw new Stopped('trouble', `Choose ${card || 'the card'} at ${issuer.label}, then open ${name}.`);
+    await choose(found[0]);
+    const at = found[0].digits;
+    let path = '';
+    for (let turn = 0; turn < patience && !path; turn++) {path = (await call({op: 'benefits', digits: at})).path || ''; if (!path) await pause(1000);}
+    if (!path) throw new Stopped('trouble', `${issuer.label} did not show the benefits of ${found[0].name}.`);
+    await api.tabs.update(site.tab.id, {url: `${issuer.origin}${path}`});
+    await pause(2000);
+    await until(now => now.card === at, found[0].name);
+    for (let turn = 0; turn < patience; turn++) {
+      if ((await call({op: 'benefit', digits: at, name})).open) return {status: 'done', message: ''};
+      await pause(1500);
+    }
+    throw new Stopped('trouble', `${issuer.label} did not list ${name} on this card.`);
+  } catch (error) {
+    const closed = error instanceof Stopped && error.kind === 'stopped';
+    return {status: error instanceof Stopped ? error.kind : 'trouble', message: closed ? '' : error.message};
+  }
 }

@@ -86,6 +86,7 @@ here.
 | **UI-69** | A full page is the app. Every full-page screen carries the one shared sidebar with every page on it, always visible, opening in the same tab; no full page navigates by drop-down. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/site-navigation.test.js` |
 | **UI-70** | History is a view with a name, not a switch inside a section. Everything a tool can draw over time is on one tab that says so, every graph already drawn. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/finance-ledger.test.js`, `finance-overview.test.js` |
 | **UI-71** | A row that asks for something says what and from where, and opens to the rest. Never a bare name, and a date is said once. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/attention-tools.test.js` |
+| **UI-72** | A row that asks for something to be set up goes to where it is set up, on the right account, in one press. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/attention-tools.test.js`, `card-update.test.js` |
 
 ## Ratcheting
 
@@ -944,3 +945,9 @@ a title and a reason, its only verb a glyph seen under the pointer that led to
 a tool's front page. The title now says what to do, the line under it says whose
 it is and when, and the whole row opens in place to how it is used, with the way
 to its website and its record. A list that raises things to act on does the same.
+
+**UI-72 — “Set up …” goes to where it is set up.** *Enforced.* “When I click on
+the hilton thing, it should take me to the page where I can set it up.” The row
+opened in place and its website link led to the issuer's front page, on a canceled
+card. A setup row is the exception to UI-71: pressing it lands on that benefit's
+own enrollment, with the card it belongs to selected. What is submitted there is his.

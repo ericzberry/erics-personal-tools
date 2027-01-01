@@ -113,3 +113,26 @@ test('an answer given in Rewards holds here, and missing context hides nothing',
   const [item]=rewardOpportunities({entries:soon},{now:new Date()}).urgent;
   assert.equal(attentionItems({rewards:soon,wallet:[resolutionFor(item,'not_useful')]}).length,0);
 });
+
+const unset=[{...rewards[0],source:'American Express'},{id:'gold',kind:'membership',name:'Example Honors Gold Status',source:'American Express',value:'Gold status',state:'activation',card:CARD}];
+test('a benefit to set up goes to where it is set up, and says how that went',async()=>{
+  let {root}=setup();const asked=[];let finish;
+  const stores=records=>({rewards:{request:async()=>({records})}});
+  const tool=mountAttention(root,{vault,credentials,stores:stores(unset),setUp:(target,{onProgress})=>{asked.push(target);onProgress('Opening Example…');return new Promise(done=>{finish=done;});}});
+  await settle(()=>root.querySelector('.record-row-toggle'));await settle(()=>!root.textContent.includes('Checking'));
+  const row=root.querySelector('.record-row-toggle');
+  assert.equal(row.hasAttribute('aria-expanded'),false);row.click();
+  assert.deepEqual([asked[0].issuer,asked[0].digits,asked[0].name],['amex','1111','Example Honors Gold Status']);
+  assert.match(root.querySelector('#attention-status').textContent,/Opening Example/);
+  finish({message:'Amex did not list it.'});await settle(()=>/did not list/.test(root.querySelector('#attention-status').textContent));
+  await tool.refresh();assert.match(root.querySelector('#attention-status').textContent,/did not list/,'coming back to the list does not wipe it');
+  // A phone cannot work a tab, so there it is a link to the issuer's page.
+  ({root}=setup());mountAttention(root,{vault,credentials,stores:stores(unset)});
+  await settle(()=>root.querySelector('.record-row-toggle'));
+  assert.equal(root.querySelector('a.record-row-toggle').getAttribute('href'),'https://global.americanexpress.com/card-benefits/view-all');
+  // Any other issuer's benefit opens its own page, with or without a host that can.
+  const other=[rewards[0],{...unset[1],source:'Synthetic Bank',url:'https://issuer.example/enroll'}];
+  ({root}=setup());mountAttention(root,{vault,credentials,stores:stores(other),setUp:async()=>{throw Error('not used');}});
+  await settle(()=>root.querySelector('.record-row-toggle'));
+  assert.equal(root.querySelector('a.record-row-toggle').getAttribute('href'),'https://issuer.example/enroll');
+});

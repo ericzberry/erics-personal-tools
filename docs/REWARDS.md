@@ -158,6 +158,17 @@ known stores.
   any other condition is printed. A card the store refuses is left out.
 - Nothing of a canceled card appears.
 
+## Setting up a benefit
+
+Pressing **Set up …** in Needs attention, or its open glyph under For you, goes to
+where the benefit is enrolled in. `benefit-setup.js` names the place. Amex gives
+its benefits no address: each is a panel on one page, for the card selected there.
+Opened plainly, that page can start on a canceled card and stay on an error. So in
+the extension `openSetup` in `card-update.js` starts at Amex's front page, chooses
+the card, follows the key Amex's own links give it, and opens the benefit's details. It waits while the owner signs in, never presses
+**Enroll**, and leaves the tab open. The phone cannot work a tab and opens the
+benefits page; any other issuer's benefit opens its own saved page.
+
 ## Updating the cards
 
 **Update cards**, in the sidebar's title line, works through every open Amex and

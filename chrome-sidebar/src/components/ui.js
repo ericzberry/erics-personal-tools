@@ -611,6 +611,14 @@ export function ExpandableRecord({title,subtitle,preview,children,onToggle,open=
   return Section([toggle,...(preview?[preview]:[]),content],{className:'record-row'});
 }
 
+// The same row where pressing it goes somewhere instead of opening in place.
+export function PressRecord({title,subtitle,href='',onPress}){
+  const press=href?Link('',href,{className:'record-row-toggle'}):Button('',{className:'record-row-toggle'});
+  press.append(Strong(title),...(subtitle?[Note(subtitle)]:[]));
+  if(onPress)press.addEventListener('click',onPress);
+  return Section([press],{className:'record-row'});
+}
+
 // What a saved record's own actions look like when the record is one line: the
 // verb is carried by a glyph rather than by a word under every row, and the
 // label names it for a screen reader and for the pointer that pauses on it.

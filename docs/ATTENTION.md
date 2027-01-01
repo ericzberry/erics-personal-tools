@@ -18,7 +18,8 @@ a row opens it in place (`attention-detail.js`): for a benefit, what it gives an
 how to use it in the words of the looked-up perk (`/v1/perks`), or the wallet's
 own where nothing was looked up, then what is included, what is left, its notes
 and its website; for a portfolio, each figure's date, oldest first; for a
-subscription, its last charge. **Show in …** goes to the owning tool, and for a
+subscription, its last charge. A benefit still to be set up is the exception: pressing
+it goes straight to where that is done (see [setting up a benefit](REWARDS.md#setting-up-a-benefit)). **Show in …** goes to the owning tool, and for a
 benefit to that record in the wallet. The perks and the wallet's answers (`/v1/wallet`)
 are context, not sources: a row answered *Not useful* in Rewards is gone here too,
 and failing to read either hides nothing and reports no missing source.

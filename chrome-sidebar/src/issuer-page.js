@@ -3,7 +3,7 @@
 // One injected function, self-contained by necessity: nothing from this module
 // reaches it except its argument. It does one small thing per call — say where
 // the page is, open the card chooser, choose a card, follow a named link, list
-// the offers, add one — and the runner beside it (`card-update.js`) decides the
+// the offers, add one, show one benefit's details — and the runner beside it (`card-update.js`) decides the
 // order and the pace.
 //
 // Two rules hold in here rather than out there, so no order of calls can break
@@ -36,8 +36,9 @@ export function issuerPage({issuer, op, digits = '', name = '', key = ''}) {
   const visible = node => clean(node?.innerText ?? said(node));
   const label = node => said(node) || clean(node.getAttribute?.('aria-label'));
   const shown = node => typeof node.getClientRects !== 'function' || node.getClientRects().length > 0;
+  // Amex sets its dots in pieces, so they arrive as "••• • 99007".
   // "ending in 99007", "••••99007", "(...2222)", "...2222".
-  const digitsOf = value => [...String(value).matchAll(/(?:ending in\s*|[•·*]{2,}\s*|\.{3}\s*|…\s*)(\d{4,6})/gi)].at(-1)?.[1] || '';
+  const digitsOf = value => [...String(value).matchAll(/(?:ending in\s*|[•·*](?:\s*[•·*])+\s*|\.{3}\s*|…\s*)(\d{4,6})/gi)].at(-1)?.[1] || '';
   const role = (node, ...names) => names.includes(node.getAttribute('role'));
   const press = node => {
     node.scrollIntoView?.({block: 'center'});
@@ -48,7 +49,8 @@ export function issuerPage({issuer, op, digits = '', name = '', key = ''}) {
   const place = `${location.pathname}${location.hash.split('?')[0]}`;
   const listing = amex ? location.pathname.startsWith('/offers/') : /\/merchantOffers\/offer-hub/.test(location.hash);
   const chooser = nodes.find(node => amex
-    ? role(node, 'combobox') && digitsOf(label(node))
+    // Amex's front page has the same chooser with no card chosen in it yet.
+    ? role(node, 'combobox') && (digitsOf(label(node)) || /^overview$/i.test(label(node)))
     : /\/(merchantOffers|benefits)\//.test(location.hash) && (node.tagName === 'BUTTON' || role(node, 'button', 'combobox')) && digitsOf(label(node)) && shown(node));
   const options = nodes.filter(node => role(node, 'option')).map(node => {
     const text = clean(node.getAttribute('aria-label')) || said(node), full = digitsOf(text) ? text : `${text} ${said(node)}`;
@@ -62,8 +64,9 @@ export function issuerPage({issuer, op, digits = '', name = '', key = ''}) {
 
   if (op === 'look') {
     const page = signedOut ? '' : visible(document.body);
-    return {place, listing, signedOut, card: current, cancelled,
-      trouble: /temporarily unavailable|unable to load your experience|having trouble with|something went wrong|(?:please )?try again later/i.test(page),
+    return {place, listing, signedOut, chooser: !!chooser, card: current, cancelled,
+      // A canceled card's pages only ever say this; the card is not yet chosen.
+      trouble: !cancelled && /temporarily unavailable|unable to load your experience|having trouble with|something went wrong|(?:please )?try again later/i.test(page),
       options: options.map(({node, ...option}) => option),
       // What the page itself counts, which is the only proof an offer saved.
       count: amex && !cancelled ? Number(/Added to Card \((\d+)\)/.exec(page)?.[1] ?? NaN) : NaN};
@@ -89,6 +92,32 @@ export function issuerPage({issuer, op, digits = '', name = '', key = ''}) {
   if (op === 'text') {
     const main = document.querySelector('main') || document.body;
     return {text: String(main.innerText ?? said(main)).slice(0, 60000), url: location.href};
+  }
+  // The benefits page for this card. Amex names a card in its addresses with a
+  // key of its own, which only its own links say, so it is read off one.
+  if (op === 'benefits') {
+    const keys = nodes.filter(node => node.tagName === 'A' && /\/rewards\b/.test(node.getAttribute('href') || ''))
+      .map(node => new URL(node.getAttribute('href'), location.href)).filter(url => url.hostname === location.hostname).map(url => url.searchParams.get('account_key'));
+    const found = keys.find(Boolean);
+    return {path: found ? `/card-benefits/view-all?account_key=${encodeURIComponent(found)}` : ''};
+  }
+  // A benefit's details, which is where it is enrolled in. This opens them and
+  // presses nothing inside them. A benefit filed here under another title is
+  // still named on its tile: Priority Pass is part of the lounge collection.
+  if (op === 'benefit') {
+    const plain = value => ` ${clean(String(value).toLowerCase().replace(/[^a-z0-9]+/g, ' '))} `;
+    const kinds = /^(a|an|and|the|of|for|with|your|at|in|on|to|annual|monthly|quarterly|access|benefits?|complimentary|credits?|enrollment|memberships?|statement|status|\d+)$/;
+    const named = plain(name).trim().split(' ').filter(word => !kinds.test(word));
+    if (!named.length) return {ok: false};
+    const tiles = nodes.filter(node => node.tagName === 'BUTTON' && /^learn more about /i.test(node.getAttribute('aria-label') || ''))
+      .map(node => ({node, title: plain(clean(node.getAttribute('aria-label')).slice(17)), text: plain(node.parentElement?.parentElement?.textContent || '')}));
+    const titled = tiles.filter(tile => named.every(word => tile.title.includes(` ${word} `)));
+    const found = titled.length ? titled : tiles.filter(tile => tile.text.includes(` ${named.join(' ')} `));
+    const tile = found.find(item => shown(item.node)) || found[0];
+    if (!tile) return {ok: false};
+    const open = nodes.some(node => role(node, 'dialog') && shown(node) && plain(node.textContent).includes(tile.title.trim()));
+    if (!open) press(tile.node);
+    return {ok: true, open};
   }
   if (!listing) return {wrongPage: true};
 

@@ -20,7 +20,7 @@ export function attentionItems(data,{today=localDate()}={}){
     // says it before it is opened.
     add('rewards',{id:item.recordId||item.key,pending:!!item.entry?.pending},item.title,
       [[item.source,item.hint?`•••• ${item.hint}`:''].filter(Boolean).join(' '),item.kind==='use'?`${item.entry?.cadence&&!item.entry.due?'resets after':'ends'} ${attentionDay(item.deadline,today)}`:item.why].filter(Boolean).join(' · '),
-      item.deadline||'',item.deadline?daysBetween(today,item.deadline):null,{when:'',view:{query:item.entry?.name||'',scope:item.entry&&isLoyaltyReward(item.entry)?'memberships':'cards'}});
+      item.deadline||'',item.deadline?daysBetween(today,item.deadline):null,{when:'',setup:item.setup||null,view:{query:item.entry?.name||'',scope:item.entry&&isLoyaltyReward(item.entry)?'memberships':'cards'}});
   for(const tool of ['travel','personal'])for(const r of usable(tool))if(r.expires){const days=daysBetween(today,r.expires);if(days<=90)add(tool,r,r.name||r.label,days<0?'Document expired':'Document expires soon',r.expires,days);}
   // A portfolio nobody has marked in a season, named once rather than once per
   // asset class — three stale figures in one account is one thing to go and do.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {updateIssuer, updateCards, addOrder, issuersFor, ISSUERS, AMEX_ADD_LIMIT} from '../src/card-update.js';
+import {updateIssuer, updateCards, openSetup, addOrder, issuersFor, ISSUERS, AMEX_ADD_LIMIT} from '../src/card-update.js';
 import {issuerPage} from '../src/issuer-page.js';
 import {validateProgramCatalog, mergeCatalog} from '../src/program-data.js';
 
@@ -10,23 +10,27 @@ const card = (name, source, extra = {}) => ({id: name, kind: 'card', name, sourc
 
 // A synthetic issuer that answers clicks the way the real ones do. Nothing in
 // it is the owner's: the names and digits are made up.
-function site(kind, {offers = {}, cards, trouble = null, signedOut = false, neverSaves = [], stall = Infinity} = {}) {
-  const state = {url: '', card: cards[0].digits, open: false, added: {}, ticked: {}, clicks: [], read: [], chosen: [], closed: false, created: 0, history: []};
+function site(kind, {offers = {}, cards, trouble = null, signedOut = false, neverSaves = [], stall = Infinity, benefits = [], out = false} = {}) {
+  const state = {url: '', card: cards[0].digits, open: false, added: {}, ticked: {}, clicks: [], read: [], chosen: [], closed: false, created: 0, history: [], opened: '', enrolled: 0, asked: 0, home: false, out};
   for (const {digits} of cards) {state.added[digits] = new Set(); state.ticked[digits] = new Set();}
   const now = () => cards.find(item => item.digits === state.card);
   const path = () => {const url = new URL(state.url); return `${url.pathname}${url.hash}`;};
   const list = () => (offers[state.card] || []);
   const html = () => {
     if (signedOut) return ['Log In', '<main><input type="password"></main>'];
+    if (state.out) {if (++state.asked > 3) state.out = false; return ['Log In', '<main><input type="password"></main>'];}
     if (trouble?.(state)) return ['Error', '<main><h2>We’re unable to load your experience at this time.</h2><p>Please try again later.</p></main>'];
     const label = item => kind === 'amex' ? `${item.name} ending in ${item.digits}.${item.cancelled ? ' This account is Canceled.' : ''}` : `${item.name} (...${item.digits})`;
-    const picker = `<${kind === 'amex' ? 'div role="combobox"' : 'button'} id="chooser">${kind === 'amex' ? label(now()) : `${now().name} ...${now().digits}`}</${kind === 'amex' ? 'div' : 'button'}>` +
+    const picker = `<${kind === 'amex' ? 'div role="combobox"' : 'button'} id="chooser"${kind === 'amex' ? ' aria-label="Open to manage your other accounts"' : ''}>${kind === 'amex' ? state.home ? '<span>Overview</span>' : `<span>${now().name}</span><span>•••</span><span>•</span><span>${now().digits}</span>${now().cancelled ? '<span>Canceled</span>' : ''}` : `${now().name} ...${now().digits}`}</${kind === 'amex' ? 'div' : 'button'}>` +
       (state.open ? `<ul role="listbox">${cards.map(item => `<li role="option" data-card="${item.digits}">${label(item)}</li>`).join('')}</ul>` : '');
     const link = (text, to) => `<a data-to="${to}">${text}</a>`;
     if (kind === 'amex') {
       const nav = picker + link('Rewards &amp; Benefits', '/rewards');
+      if (path() === '/dashboard') return ['Dashboard', nav + (state.home ? '' : `<a href="/rewards?account_key=KEY${state.card}">Explore Rewards</a>`)];
       if (path() === '/rewards') return ['Rewards', nav + link('View Offers', '/offers/eligible')];
-      if (path() === '/card-benefits/view-all') return ['Benefits', nav + link('View Benefits Activity', '/card-benefits/activity')];
+      if (path() === '/card-benefits/view-all') return ['Benefits', now().cancelled ? `${nav}<main><h2>We’re Sorry</h2>We’re unable to load this page at this time. Please try again later.</main>`
+        : nav + link('View Benefits Activity', '/card-benefits/activity') + benefits.map(([title, text = '']) => `<div><div><p>${text}</p><h3>${title}</h3></div><div><button aria-label="Learn More about ${title}" data-benefit="${title}">Learn More</button></div></div>`).join('')
+          + (state.opened ? `<div role="dialog"><h2>${state.opened}</h2><button data-enroll="1">Enroll Now</button></div>` : '')];
       if (path() === '/card-benefits/activity') return ['Benefits', `${nav}<main>Trackers for ${state.card}</main>`];
       return ['Offers', `${nav}<main><h2>Added to Card (${state.added[state.card].size})</h2>${list().filter(offer => !state.added[state.card].has(offer[0])).map(offer =>
         `<div><div><h3>${offer[0]}</h3><p>${offer[1]}</p><span>${offer[2] || ''}</span><span>Terms apply</span></div><a>View Details</a><button data-testid="merchantOfferListAddButton" data-add="${offer[0]}"></button></div>`).join('')}</main>`];
@@ -45,13 +49,18 @@ function site(kind, {offers = {}, cards, trouble = null, signedOut = false, neve
     const same = state.url && new URL(url).pathname === new URL(state.url).pathname && kind === 'chase';
     state.url = url; state.open = false;
     if (!same) reload();
+    // Amex's front page has no card chosen; its own addresses name one by key.
+    state.home = /\/dashboard$/.test(url) && kind === 'amex';
+    const keyed = /account_key=KEY(\d+)/.exec(url)?.[1]; if (keyed) state.card = keyed;
   };
   // A page loaded afresh is back on the first card, and forgets false ticks.
   const reload = () => {state.open = false; state.card = cards[0].digits; for (const ticks of Object.values(state.ticked)) ticks.clear();};
   const click = node => {
     const to = node.closest('[data-to]')?.getAttribute('data-to'), pick = node.closest('[data-card]')?.getAttribute('data-card'), add = node.closest('[data-add]')?.getAttribute('data-add');
-    if (node.closest('#chooser')) state.open = true;
-    else if (pick) {state.card = pick; state.open = false; state.chosen.push(pick);}
+    if (node.closest('[data-benefit]')) state.opened = node.closest('[data-benefit]').getAttribute('data-benefit');
+    else if (node.closest('[data-enroll]')) state.enrolled++;
+    else if (node.closest('#chooser')) state.open = true;
+    else if (pick) {state.card = pick; state.home = false; state.open = false; state.chosen.push(pick);}
     else if (add) {
       state.clicks.push([state.card, add]); state.ticked[state.card].add(add);
       if (!neverSaves.includes(add) && state.clicks.length <= stall) state.added[state.card].add(add);
@@ -219,4 +228,24 @@ test('one press fills in credits it is sure of, saves each card’s list, and sa
   assert.equal(puts[0][1].offers[0].badge, 'Added'); assert.match(puts[0][1].offers[0].card, /9007$/);
   assert.equal(document.getElementById('rewards-update-status').textContent, 'Added 1 Amex offer. Updated 1 credit. 6 Amex offers still to add. 1 credit not matched to your wallet.');
   tool.stop();
+});
+
+const BENEFITS = [['$200 Ride Cash'], ['Example Honors™ Gold Status', 'Enrollment Required'], ['Other® Gold Elite Status'], ['The Global Lounge Collection®', 'Priority Pass Enrollment Required']];
+test('setting up a benefit opens its details on its own card, and presses nothing there', async () => {
+  for (const [name, title] of [['Example Honors Gold Status', BENEFITS[1][0]], ['Priority Pass Enrollment', BENEFITS[3][0]]]) {
+    const {state, api} = site('amex', {cards: AMEX_CARDS, benefits: BENEFITS});
+    assert.deepEqual(await openSetup({name, digits: '9007', card: 'Synthetic Platinum Card'}, {api, ...quick}), {status: 'done', message: ''});
+    assert.equal(state.opened, title); assert.deepEqual(state.chosen, ['99007'], 'never the canceled card it opened on');
+    assert.equal(state.enrolled, 0); assert.equal(state.closed, false, 'the tab is the owner’s');
+  }
+});
+test('setting up a benefit waits out a sign-in, and says so when the card or benefit is not there', async () => {
+  const {state, api} = site('amex', {cards: AMEX_CARDS, benefits: BENEFITS, out: true}), said = [];
+  assert.equal((await openSetup({name: 'Example Honors Gold Status', digits: '99007'}, {api, ...quick, onProgress: text => said.push(text)})).status, 'done');
+  assert.ok(said.some(text => /^Sign in to Amex/.test(text))); assert.equal(state.opened, BENEFITS[1][0]);
+  const missing = site('amex', {cards: AMEX_CARDS, benefits: BENEFITS});
+  assert.match((await openSetup({name: 'Nowhere Credit', digits: '99007'}, {api: missing.api, ...quick})).message, /did not list Nowhere Credit/);
+  const wrong = site('amex', {cards: AMEX_CARDS, benefits: BENEFITS});
+  assert.match((await openSetup({name: 'Example Honors Gold Status', digits: '99005', card: 'Old Platinum Card'}, {api: wrong.api, ...quick})).message, /Choose Old Platinum Card at Amex/);
+  assert.equal(wrong.state.opened, '');
 });

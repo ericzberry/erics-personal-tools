@@ -17,6 +17,7 @@ import {resetDate,rewardWorth,CADENCE_LABELS} from './rewards-data.js';
 import {formatAmount} from './credit-data.js';
 import {cardAccounts,accountCoverage} from './wallet-data.js';
 import {loyaltyProgramNamed} from './loyalty-sites.js';
+import {setupTarget} from './benefit-setup.js';
 import {programById} from './program-data.js';
 import {key,usableRewards,usableCatalogs} from './card-data.js';
 
@@ -72,13 +73,14 @@ export function rewardOpportunities({entries=[],cards=[],catalogs=[],resolutions
     const source=sourceOf(entry,live),period=deadline||'';
     const base={recordId:entry.id,source,hint:cardOf(entry,live)?.secretHint||'',entry,deadline,days,figure:money,url:entry.url||''};
     if(entry.state==='activation'){
+      const setup=setupTarget(entry,cardOf(entry,live));
       // Access the card already includes and nobody has switched on. A
       // membership or a protection is as useful as a credit here, and its
       // lack of a dollar figure is not a lack of importance.
       add({...base,key:opportunityKey('setup',entry.id),bucket:BUCKETS.setup,kind:'setup',
         title:`Set up ${entry.name}`,why:entry.kind==='membership'||worth===null?'Included with the card, not yet activated':'Needs enrolling before it pays',
-        state:'setup',fingerprint:fingerprint(entry.value,entry.state,period),
-        action:{label:'Set up access',url:entry.url||''},
+        setup,state:'setup',fingerprint:fingerprint(entry.value,entry.state,period),
+        action:{label:'Set up access',url:setup.url},
         parts:{actionable:2,urgency:urgencyOf(days),effort:1}});
       continue;
     }

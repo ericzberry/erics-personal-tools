@@ -47,7 +47,7 @@ const reason=error=>error?.name==='NotAllowedError'||error?.name==='AbortError'
 // Without it those choices are asked again each time and nothing else changes.
 // `mountPay` and `mountRates` build the Pay view's two tools on first use;
 // the host supplies them so a harness without those tools mounts none.
-export function mountRewards(root,{credentials,offline,remote=null,programs=null,perks=null,readPage=null,updateCards=null,cards=null,wallet=null,mountPay=null,mountRates=null,adapter=null,onSettings=()=>{},onChanged=()=>{},scope='all',vault=sharedVault()}){
+export function mountRewards(root,{credentials,offline,remote=null,programs=null,perks=null,readPage=null,updateCards=null,setUp=null,cards=null,wallet=null,mountPay=null,mountRates=null,adapter=null,onSettings=()=>{},onChanged=()=>{},scope='all',vault=sharedVault()}){
   root.replaceChildren(RewardsView());
   const $=id=>root.querySelector(`#${id}`);
   let entries=[],editing=null,busy=false,loaded=false,activeToken='',generation=0;
@@ -324,6 +324,14 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     const use=creditUse({entryId,card,entry,row,record});
     if(use&&!sameUse(use,record))await saveRecord(use);
   }
+  // The issuer's own page for a benefit, opened on the right card.
+  let settingUp=null;
+  async function goSetUp(target){
+    settingUp?.abort();const run=settingUp=new AbortController();
+    const result=await setUp(target,{signal:run.signal,onProgress:text=>{if(settingUp===run)status(text,'progress');}}).catch(error=>({message:error.message}));
+    if(settingUp!==run)return;
+    settingUp=null;status(result.message||'',result.message?'alert':'');
+  }
   // What is worth doing, in one short ranked list. Every row is a rule over
   // saved records (`reward-opportunities.js`); this only draws it and keeps
   // the owner's answer to each row.
@@ -340,6 +348,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
         ...(item.kind==='explore'?[]:[rowAction(DONE_GLYPH,`Done: ${item.title}`,resolve(item,'done'))]),
         rowAction(HIDE_GLYPH,`Not useful: ${item.title}`,resolve(item,'not_useful')),
         ...(item.kind==='explore'?[rowAction(OPEN_GLYPH,`Browse ${item.source} offers`,()=>{view('offers');$('programs-search').focus();})]
+          :setUp&&item.setup?.issuer?[rowAction(OPEN_GLYPH,item.title,()=>goSetUp(item.setup))]
           :item.action?.url?[RowLink(OPEN_GLYPH,`Open the site for ${item.source}`,item.action.url)]
           :item.kind==='gap'&&item.key.startsWith('rates:')?[rowAction(OPEN_GLYPH,`Add the rates for ${item.source}`,()=>{view('pay');$('rewards-rates-drawer').open=true;})]:[])
       ];
