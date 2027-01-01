@@ -48,6 +48,24 @@ export async function mobileUpload(value, path, {file, timeoutMs = 120000} = {})
   return result;
 }
 
+// A document comes down as itself, under the name the Worker gives it, so a
+// trust agreement in Drive can be read on the phone the way a picked file is.
+export async function mobileDownload(value, path, {name = 'document', timeoutMs = 120000} = {}) {
+  assertMobileAccess();
+  if (!token || value !== token) throw Error('Unlock the mobile app first.');
+  if (!/^\/v1\//.test(path)) throw Error('Unknown mobile request.');
+  const response = await fetch(path, {headers: {Authorization: `Bearer ${token}`}, credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeoutMs)});
+  assertMobileAccess();
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(Error(response.status === 401 ? 'Your access token was rejected. Check your connection credentials.' : data.error || 'The document did not arrive. Try again.'), {status: response.status});
+  }
+  const given = /filename\*=UTF-8''([^;]+)/.exec(response.headers.get('Content-Disposition') || '')?.[1];
+  const file = new File([await response.blob()], given ? decodeURIComponent(given) : name, {type: response.headers.get('Content-Type') || ''});
+  assertMobileAccess();
+  return file;
+}
+
 export function protectedStore(store) {
   return Object.fromEntries(['read','write','remove'].map(method => [method, async (...args) => {
     assertMobileAccess();

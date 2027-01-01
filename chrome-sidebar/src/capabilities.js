@@ -19,6 +19,7 @@ export const CAPABILITIES = [
   {id:'reminders',label:'Reminders',href:'reminders.html',icon:'M12 4a5 5 0 0 0-5 5v3.4L5.5 16h13L17 12.4V9a5 5 0 0 0-5-5Z M10 19a2 2 0 0 0 4 0'},
   {id:'rewards',label:'Rewards & benefits',href:'rewards.html',icon:'M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3L4.2 9.7l5.4-.8L12 4Z'},
   {id:'finance',label:'Net worth',href:'finance.html',icon:'M4 20V10 M9.5 20V5 M15 20v-7 M20.5 20V8 M3 20h18'},
+  {id:'planning',label:'Financial planning',href:'planning.html',icon:'M12 3 4 6v5.5c0 4.6 3.2 8 8 9.5 4.8-1.5 8-4.9 8-9.5V6l-8-3Z M8.5 12h7 M12 8.5v7'},
   {id:'personal',label:'Personal information',href:'personal.html',icon:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M5 20a7 7 0 0 1 14 0'},
   {id:'health',label:'Health',href:'health.html',icon:'M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3Z M9.5 12.5h5 M12 10v5'},
   {id:'taxes',label:'Taxes',href:'taxes.html',icon:'M6 3h7l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M13 3v5h5 M9 13h6 M9 17h4'},
@@ -40,7 +41,7 @@ export function capabilitySections(items=CAPABILITIES){
   return [...groups].filter(([,list])=>list.length).map(([title,list])=>({title,icon:title?SECTION_ICONS.get(title):null,items:list}));
 }
 // The capabilities that mount inside the side panel rather than opening a tab.
-export const PANEL_CAPABILITIES=['people','trips','travel','rewards','finance','taxes','attention','subscriptions','gifts','sizes','replacements','reminders','personal','health'];
+export const PANEL_CAPABILITIES=['people','trips','travel','rewards','finance','planning','taxes','attention','subscriptions','gifts','sizes','replacements','reminders','personal','health'];
 // Best card and Purchase advisor are Rewards' Pay view now. Their ids and
 // pages stay as ways in — a bookmark, an older link, the strip — and land on
 // that view rather than on a second calculator.
@@ -64,7 +65,7 @@ export const capabilities=[
 // for saved links and data stores; navigation no longer exposes each as an app.
 export const APP_AREAS=Object.freeze([
   {id:'today',label:'Today',default:'home',icon:HOME_CAPABILITY.icon,views:['home','reminders']},
-  {id:'money',label:'Money',default:'finance',icon:CAPABILITIES.find(c=>c.id==='finance').icon,views:['finance','rewards','subscriptions','taxes']},
+  {id:'money',label:'Money',default:'finance',icon:CAPABILITIES.find(c=>c.id==='finance').icon,views:['finance','planning','rewards','subscriptions','taxes']},
   {id:'journeys',label:'Travel',default:'trips',icon:CAPABILITIES.find(c=>c.id==='trips').icon,views:['trips','documents']},
   {id:'info',label:'Info',default:'info',icon:CAPABILITIES.find(c=>c.id==='personal').icon,views:['info']},
   {id:'health',label:'Health',default:'health',icon:CAPABILITIES.find(c=>c.id==='health').icon,views:['health']},

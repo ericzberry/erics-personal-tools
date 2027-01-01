@@ -44,7 +44,17 @@ const issuerCatalog={id:'amex-offers',programId:'amex-offers',label:'Amex Offers
   offers:[{key:'synthetic-everyday-dell',name:'Dell',category:'Electronics',badge:'',dates:'Expires 10/31/2026',card:'Synthetic Everyday (-72005)',path:'/offers/eligible?account_key=synthetic',
     summary:'Spend $1,500 or more, get $300 back.',firstSeenAt:new Date().toISOString()}],
   readAt:new Date().toISOString(),listedAt:'',revision:'synthetic-issuer',updatedAt:new Date().toISOString()};
-let finance=[];let personal=[];let health=[];let subscriptions=[];
+let finance=[
+  {id:'p1',row:'portfolio',revision:'first',number:1,name:'Sample AB 21 Irrevocable Trust',kind:5,currency:'USD'},
+  {id:'1-10-20261228',row:'mark',revision:'12480233.18',portfolio:1,class:10,asOf:'2026-12-28',amount:12480233.18,firm:0},
+  {id:'1-12-20260630',row:'mark',revision:'8250000',portfolio:1,class:12,asOf:'2026-06-30',amount:8250000,firm:0}];
+let planning=[
+  {id:'a1111111-1111-4111-8111-111111111111',revision:'first',row:'trust',name:'Sample AB 2021 Irrevocable Family Trust',date:'2021-04-12',revocable:1,taxed:1,portfolios:[],
+    docs:[{id:'1SyntheticDriveFileId',name:'Sample AB 2021 Irrevocable Family Trust - executed.pdf',kind:1,date:'2021-04-12'}],
+    terms:{trustees:{text:'Blair Sample and Northern Example Trust Company serve together.',at:'Article IX(A)',date:'2021-04-12'},law:{text:'Delaware law.',at:'Article XIV',date:'2021-04-12'}},other:[]},
+  {id:'a1111111-1111-4111-8111-111111111112',revision:'first',row:'gift',donor:'Alex Sample',to:'Sample AB 2021 Irrevocable Family Trust',date:'2025-03-02',amount:1250000,used:1231000,gst:1250000},
+  {id:'a1111111-1111-4111-8111-111111111113',revision:'first',row:'return',donor:'Alex Q. Sample',year:2024,used:9340000,gst:5000000,docs:[]}];
+let personal=[];let health=[];let subscriptions=[];
 // Dated commitments, as the phone receives them: one overdue service, one
 // birthday inside its notice, one renewal with months of warning.
 let reminders=[
@@ -214,7 +224,7 @@ createServer(async (req, res) => {
       if((previous?.revision??null)!==(value.revision??null)){res.statusCode=409;res.end('{}');return;}
       cards=cards.filter(c=>c.id!==id);if(req.method==='PUT'){const record={...value,id,revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};cards.push(record);res.end(JSON.stringify({record}));return;}res.end('{}');return;
     }
-    for(const [name,list,set] of [['subscriptions',()=>subscriptions,value=>{subscriptions=value;}],['finance',()=>finance,value=>{finance=value;}],['personal',()=>personal,value=>{personal=value;}],['health',()=>health,value=>{health=value;}],['reminders',()=>reminders,value=>{reminders=value;}],['gifts',()=>gifts,value=>{gifts=value;}],['sizes',()=>sizes,value=>{sizes=value;}],['replacements',()=>replacements,value=>{replacements=value;}]]){
+    for(const [name,list,set] of [['subscriptions',()=>subscriptions,value=>{subscriptions=value;}],['finance',()=>finance,value=>{finance=value;}],['planning',()=>planning,value=>{planning=value;}],['personal',()=>personal,value=>{personal=value;}],['health',()=>health,value=>{health=value;}],['reminders',()=>reminders,value=>{reminders=value;}],['gifts',()=>gifts,value=>{gifts=value;}],['sizes',()=>sizes,value=>{sizes=value;}],['replacements',()=>replacements,value=>{replacements=value;}]]){
       if(url.pathname===`/v1/${name}/snapshot`){res.end(JSON.stringify({records:list()}));return;}
       if(url.pathname.startsWith(`/v1/${name}/`)){
         const recordId=url.pathname.split('/').at(-1);let text='';for await(const data of req)text+=data;const value=JSON.parse(text||'{}');
@@ -250,6 +260,9 @@ createServer(async (req, res) => {
       res.end(JSON.stringify({capability:'reminders',path:'/v1/reminders',
         record:{kind:'Birthday',title:'Derek’s birthday',subject:'',date:today,every:12,since:'',notice:14,completed:'',notes:''},
         summary:'Derek’s birthday · Every year · Today'}));return;
+    }
+    if(url.pathname===`/v1/ai-connections/${id}/planning-intake`){
+      res.end(JSON.stringify({kind:2,trust:{...planning[0],id:undefined,revision:undefined,docs:[],terms:{law:{text:'Nevada law.',at:'§ 2',date:'2026-12-01'}}},gifts:[],returns:[],unread:''}));return;
     }
     if(url.pathname===`/v1/ai-connections/${id}/finance-intake`){
       let text='';for await(const data of req)text+=data;const {text:input}=JSON.parse(text);

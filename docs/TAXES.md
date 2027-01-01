@@ -122,6 +122,11 @@ PDF. The bytes reach the page through extension messaging, which carries text,
 so a document handed over is capped at 40 MB. It is handed over once and then
 forgotten.
 
+`/v1/drive/document` is the one read outside that folder. It serves
+[Financial planning](PLANNING.md), takes a single file id the owner linked to,
+and never lists or writes; `/v1/drive/find` answers whether a dropped document
+is already in Drive under the same name and size.
+
 **A name already in the folder stops the upload.** You are shown what is there
 and offered *Keep both* — which files as `… (2).pdf` — or *Replace it*, which
 writes a new version over the existing file. Nothing is overwritten without

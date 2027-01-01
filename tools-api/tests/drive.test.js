@@ -60,7 +60,7 @@ function fakeGoogle({refreshToken='synthetic-refresh-token',email='owner@example
       const wantsFolder=q.includes(`mimeType = 'application/vnd.google-apps.folder'`);
       // Drive answers with the mimeType when it is asked for, which is how a
       // folder is told from a document in a listing that holds both.
-      return reply({files:[...files.values()].filter(file=>parents.includes(file.parent)
+      return reply({files:[...files.values()].filter(file=>(!parents.length||parents.includes(file.parent))
         &&(name===undefined||file.name===name)
         &&(!wantsFolder||file.folder))
         .map(file=>({...file,parents:[file.parent],...(file.folder?{mimeType:'application/vnd.google-apps.folder'}:{})}))});
@@ -415,5 +415,28 @@ test('every year is read in one pass of four listings, newest first',async()=>{
     // One year still reads as it did.
     const one=await (await call(env,'/v1/drive/filed?year=2025')).json();
     assert.deepEqual(one.files.map(file=>file.name),['K-1 - Vista.pdf']);
+  });
+});
+
+// A trust agreement lives wherever its owner keeps it, so a link reads one
+// file from anywhere in the Drive; filing still touches the tax folder alone.
+test('a linked document is read from anywhere in Drive, and a dropped one is found by name and size',async()=>{
+  const {env}=environment(),fake=fakeGoogle();
+  const id='1SyntheticTrustFile',folder='1SyntheticTrustFolder';
+  fake.files.set(id,{id,name:'Agreement.pdf',parent:'legal',content:'%PDF',size:'4'});
+  fake.files.set('1SyntheticOtherFile',{id:'1SyntheticOtherFile',name:'Agreement.pdf',parent:'old',content:'%PDF-1',size:'6'});
+  fake.files.set(folder,{id:folder,name:'Legal',parent:'my-drive',folder:true});
+  await withGoogle(fake,async()=>{
+    assert.equal((await call(env,`/v1/drive/document?id=${id}`)).status,409,'not connected is said, not guessed');
+    await connect(env);
+    const response=await call(env,`/v1/drive/document?id=${id}`);
+    assert.equal(response.status,200);assert.equal(await response.text(),'%PDF');
+    assert.match(response.headers.get('Content-Disposition'),/Agreement\.pdf/);
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal((await call(env,`/v1/drive/file?id=${id}`)).status,404,'the tax route still reads only the tax folder');
+    assert.equal((await call(env,`/v1/drive/document?id=${folder}`)).status,400);
+    assert.equal((await call(env,'/v1/drive/document?id=..')).status,400);
+    assert.deepEqual((await (await call(env,'/v1/drive/find','POST',{name:'Agreement.pdf',size:4})).json()).files,[{id,name:'Agreement.pdf'}]);
+    assert.ok(fake.calls.every(({url,method})=>method==='GET'||!url.includes('/drive/')),'neither route writes');
   });
 });

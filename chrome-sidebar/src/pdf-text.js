@@ -459,9 +459,11 @@ function pageList(doc, number, inherited = '', seen = new Set()) {
   return [...kids[1].matchAll(/(\d+)\s+\d+\s+R/g)].flatMap(match => pageList(doc, Number(match[1]), resources, seen));
 }
 
-// Returns {text, pages, confidence, note}. Never throws on a malformed object:
+// Returns {text, pages, unread, confidence, note}; `unread` counts the pages
+// that were pictures or would not decode. `limit` is for a document that is
+// longer than any statement. Never throws on a malformed object:
 // one unreadable page should not lose the rest of a statement.
-export async function pdfText(bytes, {password = ''} = {}) {
+export async function pdfText(bytes, {password = '', limit = MAX_TEXT} = {}) {
   const source = latin1(bytes);
   if (!source.startsWith('%PDF-')) throw Error('That is not a PDF file.');
   const doc = await openDocument(bytes, source, {password});
@@ -492,15 +494,15 @@ export async function pdfText(bytes, {password = ''} = {}) {
     if (readableRatio(text) < READABLE) { dropped++; continue; }
     parts.push(text);
     pages++;
-    if (parts.join('').length > MAX_TEXT) break;
+    if (parts.join('').length > limit) break;
   }
   const text = parts.join('\n\n')
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-    .slice(0, MAX_TEXT);
+    .slice(0, limit);
   // `needsPassword` is the one failure the owner can do something about, so it
   // is reported as its own answer rather than folded into a note about a scan.
-  return {text, pages, encrypted: !!doc.decrypt || !!doc.locked, needsPassword: doc.needsPassword,
+  return {text, pages, unread: dropped, encrypted: !!doc.decrypt || !!doc.locked, needsPassword: doc.needsPassword,
     ...confidenceOf(text, {locked: doc.locked, dropped: parts.length ? dropped : 0, pictures})};
 }

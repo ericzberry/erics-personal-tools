@@ -54,6 +54,7 @@ See [navigation](NAVIGATION.md) for destination ownership and compatibility.
 | `cards.html` | `src/cards-page.js` | Alias: sends its reader to `rewards.html?view=pay` (Best card is the Best card view's **Card rates**) |
 | `advisor.html` | `src/advisor-page.js` | Alias: sends its reader to `rewards.html?view=pay` (the purchase advisor is the Best card view) |
 | `finance.html` | `src/finance-page.js` | The ledger's own page (passkey-gated): the figure and its quarterly line, allocation (each class opens to its figures), entities, private positions, houses, institutions, and the sources every total rests on — what the panel's **Open details** brings to the front. The panel mounts the same controller with `layout:'panel'`: net worth, liquidity, each entity's total, and the ways a figure gets in |
+| `planning.html` | `src/planning-page.js` | Financial planning (passkey-gated): each trust’s terms, documents in Drive and assets from the ledger; the lifetime exemptions and what has been used. The panel mounts the same controller |
 | `personal.html` | `src/personal-page.js` | Personal information (passkey-gated) |
 | `health.html` | `src/health-page.js` | Health (passkey-gated): the notebook of personal and family history — a sentence is a record, filed under a relative when it names one — with its summary, medication history and visit-summary PDF. The panel mounts the same controller |
 | `reminders.html` | `src/reminders-page.js` | Reminders: dated commitments, and the quick-add note |
@@ -90,7 +91,7 @@ progress indicators, imported by `tokens.css` so every host has them) ·
 `select.js`/`select.css` (the shared formatted `Select`/combobox — required for
 every dropdown) · `file-drop.js`/`upload.css` (all uploads; a reader returns
 `{message, tone}` when what it got was not a success) · plus per-feature component
-modules: `capabilities.*`, `cards.*`, `purchase-advisor.js`/`advisor.css`, `travel.*`, `trips.*`, `rewards.js`, `finance.*`, `personal.js`,
+modules: `capabilities.*`, `cards.*`, `purchase-advisor.js`/`advisor.css`, `travel.*`, `trips.*`, `rewards.js`, `finance.*`, `planning.*`, `personal.js`,
 `vault.*` (the shared lock screen), `health.*`, `taxes.*`, `reminders.*`, `gifts.*`, `sizes.*`, `replacements.*`, `capture.*`
 (the one-line note field, used on its own wherever a record can be typed),
 `restaurant-views.js` (the compact form, the query summary, one result per restaurant),
@@ -247,6 +248,7 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   `reminder-data.js`/`reminders-offline.js` (dated commitments; the next date is
   computed from an anchor and an interval, never stored, plus `birthdaysAhead`
   — the fortnight both hosts' home screens lead with),
+  `planning-data.js`/`planning-offline.js` (trusts, gifts and gift tax returns, the yearly exemption table, and a trust's assets read from the ledger), `planning-document.js` (PDF or Word to text on the device),
   `gift-data.js`/`gifts-offline.js` (gift ideas, grouped by who they are for),
   `size-data.js`/`sizes-offline.js` (clothing sizes and body measurements in one
   record shape, grouped by brand with General first),
@@ -315,7 +317,7 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   `embedded:true` mounts it as the Best card view), `rewards-tool.js` (the four
   views; the host hands it `mountPay`/`mountRates` to build the Best card view's
   tools on first opening),
-  `finance.js`, `personal.js`, `health.js`, `reminders.js`, `gifts.js`, `sizes.js`, `replacements.js`, `capture.js`, `taxes.js`, `data-library.js`.
+  `finance.js`, `planning.js`, `personal.js`, `health.js`, `reminders.js`, `gifts.js`, `sizes.js`, `replacements.js`, `capture.js`, `taxes.js`, `data-library.js`.
 - **Restaurants** — `restaurants.js` (the shared controller: form, interpretation,
   research, ranking, the bounded availability run, revisions, stop and reopen;
   the hosts inject research, the browser and history), `restaurant-data.js`
@@ -400,17 +402,18 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   `src/restaurants.js` discovery and then `src/source-fetch.js`, which reads each
   cited source and marks claims supported only where the page says so),
   `/v1/rewards`, `/v1/rewards/programs[/…]`, `/v1/perks[/snapshot|/next]` (`src/perks.js`, table `perk_documents`: the weekly lookup of what each card gives, run by the hourly trigger), `/v1/wallet[/…]`, `/v1/cards[/…]`, `/v1/travel[/…]`, `/v1/trips[/…]`, `/v1/people[/…]`,
-  `/v1/finance[/…]`, `/v1/personal[/…]`, `/v1/personal-images[/…]` (sealed document photos), `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
+  `/v1/finance[/…]`, `/v1/planning[/…]`, `/v1/personal[/…]`, `/v1/personal-images[/…]` (sealed document photos), `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
   `/v1/push/…`, `/v1/drive/…`, `/v1/calendar/birthdays[/scan]`, `/v1/voice[/scan]`,
   `/v1/storage`, `/v1/backup[/files|/run|/restore]`, `/v1/weather`. `/v1/push/key` is public like the release route,
   because a device needs it before it can subscribe to anything. The AI-connection family
-  also serves `finance-intake` and `tax-intake`, the routes allowed a request
+  also serves `finance-intake`, `tax-intake`, `planning-intake` (a whole agreement, 1.5 MB) and `planning-scan` (a raw PDF, held by the provider for one reading), the routes allowed a request
   body over 64 KB because a statement or document image travels inline;
   `/v1/rewards/programs/:id` is allowed 256 KB because a program's whole offer
   catalogue is one document.
   `/v1/drive/callback` is the one route outside the bearer check — Google's
   redirect carries a single-use `state` instead (see [TAXES.md](TAXES.md)).
 - `src/people.js` — encrypted family reference records (`people_records`); `src/owner-context.js` enriches relevant AI requests through the central provider adapter.
+- `src/planning.js` — Financial planning records (`planning_records`) over the generic encrypted store, and the reading of a trust document.
 - `src/trips.js` — Travel planning records (`trip_records`), using the generic encrypted store.
 - `src/travel.js` — the generic encrypted record store; `src/cards.js`,
   `src/personal.js`, `src/health.js`, `src/reminders.js`, `src/gifts.js`, `src/sizes.js` and
@@ -432,7 +435,8 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   itself over `wallet_records` through the generic store, plus
   `/v1/wallet/capabilities`), `src/releases.js`, `src/ai-settings.js`. `src/drive.js` is not a record store: it holds the
   owner's Google Drive connection, files tax documents through it and reads
-  one back from inside the tax folder (`/v1/drive/file`), and
+  one back from inside the tax folder (`/v1/drive/file`), reads one the owner links to from
+  anywhere (`/v1/drive/document`), and
   `src/taxes.js` is the reading that names one.
   `src/voice.js` is the other thing that Google connection is for: it reads a
   page of sent mail at a time, keeps the study's place between calls, and turns
@@ -472,7 +476,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
 - Schema: `schema.sql` (`ai_connections`, `rewards_wallet`), `travel-schema.sql`
   (`travel_records`), `trips-schema.sql` (`trip_records`, additive upgrade and expiry index), `people-schema.sql` (`people_records`, additive upgrade), `cards-schema.sql` (`card_records`), `finance-schema.sql`
   (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`,
-  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `personal-schema.sql` (`personal_records`, `personal_images`), `health-schema.sql` (`health_records`),
+  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `planning-schema.sql` (`planning_records`), `personal-schema.sql` (`personal_records`, `personal_images`), `health-schema.sql` (`health_records`),
   `reminders-schema.sql` (`reminder_records`), `gifts-schema.sql` (`gift_records`), `sizes-schema.sql` (`size_records`),
   `replacements-schema.sql` (`replacement_records`), `clearing-schema.sql` (`clearing_records`),
   `wallet-schema.sql` (`wallet_records`),
@@ -634,7 +638,7 @@ checks, held by `chrome-sidebar/tests/ui-rules.test.js` and the
 `_PAGES`), `docs/VISUAL_QA.md` · `docs/CLOUDFLARE.md` · `tools-api/MODEL_ROUTING.md`,
 `tools-api/PROVIDERS.md` · `docs/GMAIL.md`, `docs/BEST_CARD.md`, `docs/PURCHASE_ADVISOR.md`, `docs/REWARDS.md`,
 `docs/PROTECTED_SECTIONS.md`, `docs/HEALTH.md`, `docs/TAXES.md`, `docs/BACKUPS.md`, `docs/REWARD_PROGRAMS.md`,
-`docs/REMINDERS.md`, `docs/GIFTS.md`, `docs/REPLACEMENTS.md`, `docs/QUICK_ADD.md`, `docs/NOTIFICATIONS.md`, `docs/WEATHER.md`,
+`docs/PLANNING.md`, `docs/REMINDERS.md`, `docs/GIFTS.md`, `docs/REPLACEMENTS.md`, `docs/QUICK_ADD.md`, `docs/NOTIFICATIONS.md`, `docs/WEATHER.md`,
 `chrome-sidebar/RESTAURANTS.md`.
 
 Travel planning checks: `chrome-sidebar/tests/trips.test.js`, `trips-controller.test.js` and `tools-api/tests/trips.test.js`. Its synthetic rendered fixture is `chrome-sidebar/tests/trips-preview.html`; mobile’s normal preview server also includes a synthetic trip.

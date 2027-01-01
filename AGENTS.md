@@ -24,6 +24,7 @@ This file holds repository-wide rules. Supporting documents hold architecture, c
 | Reminders and dates | [docs/REMINDERS.md](docs/REMINDERS.md) |
 | The home screen's weather and what to wear | [docs/WEATHER.md](docs/WEATHER.md) |
 | Push notifications, the cron, or VAPID keys | [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
+| Trusts, their documents, lifetime gift and GST exemptions | [docs/PLANNING.md](docs/PLANNING.md) |
 | Gift ideas | [docs/GIFTS.md](docs/GIFTS.md) |
 | Clothing sizes | [docs/SIZES.md](docs/SIZES.md) |
 | Things to buy again | [docs/REPLACEMENTS.md](docs/REPLACEMENTS.md) |

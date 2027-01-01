@@ -13,6 +13,7 @@ import {CAPABILITIES} from './shared/capabilities.js';
 import {mountCards} from './shared/cards.js';
 import {mountPurchaseAdvisor} from './shared/purchase-advisor.js';
 import {mountFinance} from './shared/finance.js';
+import {mountPlanning} from './shared/planning.js';
 import {mountPersonal} from './shared/personal.js';
 import {mountHealth} from './shared/health.js';
 import {mountReminders} from './shared/reminders.js';
@@ -28,7 +29,7 @@ import {mountTravel} from './shared/travel.js';
 import {offlineResource} from './shared/offline-resource.js';
 import {privateStores,assertNothingPending,disconnectStores} from './shared/private-resources.js';
 import {encryptedDeviceStore} from './shared/offline-storage.js';
-import {mobileCredentials, protectedStore, mobileRequest as cloudRequest, mobileUpload} from './mobile-session.js';
+import {mobileCredentials, protectedStore, mobileRequest as cloudRequest, mobileUpload, mobileDownload} from './mobile-session.js';
 import {mountLibrary} from './shared/data-library.js';
 import {mountRestaurants} from './restaurants.js';
 const root=document.getElementById('capabilities-root');
@@ -52,7 +53,7 @@ const credentials={
   async beforeDisconnect(){const token=await this.get();if(token)await assertNothingPending(deviceCopies,token);},
   get:()=>mobileCredentials.get(),
   set:token=>mobileCredentials.set(token),
-  async remove(){const token=await this.get();if(token)await disconnectStores(deviceCopies,token);subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();await mobileCredentials.remove();}
+  async remove(){const token=await this.get();if(token)await disconnectStores(deviceCopies,token);subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();planningTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();await mobileCredentials.remove();}
 };
 const openSettings=()=>navigation.show(SETTINGS_SCREEN,{focus:true});
 // Rewards is the one wallet: the cards, the programs, what to pay with and
@@ -63,6 +64,8 @@ const rewardTool=mountRewards(document.getElementById('capability-rewards'),{sco
   mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards:cardStore,wallet:rewardStore,programs:programStore,perks:stores.perks,remote:cloudRequest,onSettings:openSettings,embedded:true}),
   mountRates:node=>mountCards(node,{credentials,offline:cardStore,wallet:rewardStore,remote:cloudRequest,purchase:false,heading:false,onChanged:()=>rewardTool.refresh({quiet:true})})});
 const financeTool=mountFinance(document.getElementById('capability-finance'),{credentials,offline:financeStore,remote:cloudRequest,onSettings:openSettings});
+const planningTool=mountPlanning(document.getElementById('capability-planning'),{credentials,offline:stores.planning,finance:financeStore,remote:cloudRequest,upload:mobileUpload,download:mobileDownload,
+  openFinance:()=>navigation.show('finance',{focus:true}),onSettings:openSettings});
 const personalTool=mountPersonal(document.getElementById('capability-personal'),{credentials,offline:personalStore,images:personalImageStore,onSettings:openSettings});
 const healthTool=mountHealth(document.getElementById('capability-health'),{credentials,offline:healthStore,drafts:healthDraftStore,onSettings:openSettings});
 const reminderTool=mountReminders(document.getElementById('capability-reminders'),{credentials,offline:reminderStore,onSettings:openSettings});
@@ -96,7 +99,7 @@ const aiLibrary=mountLibrary(document.getElementById('capability-ai'),{kind:'ai'
   const token=await credentials.get();if(!token)throw Error('Connect this device above to download saved connection details.');
   const result=await ai.request(token,'/v1/ai-connections');return {value:result.records,message:result.syncMessage};
 }});
-async function connectionChanged(){try{if(await credentials.get())await aiLibrary.refresh();else {aiLibrary.clear();subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();}}catch{aiLibrary.clear();}}
+async function connectionChanged(){try{if(await credentials.get())await aiLibrary.refresh();else {aiLibrary.clear();subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();planningTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();}}catch{aiLibrary.clear();}}
 const travelTool=mountTravel(document.getElementById('capability-travel'),{credentials,offline:travelStore,showNumbers:true,request:travelStore.request,connectionRoot:document.getElementById('capability-connection'),onConnectionChange:connectionChanged});
 const subscriptionTool=mountSubscriptions(document.getElementById('capability-subscriptions'),{credentials,offline:subscriptionStore,remote:cloudRequest,onSettings:openSettings});
 const attentionTool=mountAttention(document.getElementById('capability-attention'),{credentials,automatic:false,stores:{reminders:reminderStore,rewards:rewardStore,travel:travelStore,personal:personalStore,finance:financeStore,subscriptions:subscriptionStore},context:{wallet:walletStore,perks:stores.perks},onSettings:openSettings,onOpen:(id,recordId,destination=id,{query='',scope='cards'}={})=>id==='rewards'?openRecord({tool:'rewards',scope,view:'wallet',query},''):openSaved(id,recordId,destination)});
@@ -125,8 +128,8 @@ async function openRecord(row,area='info'){
   navigation.show(row.destination||row.tool,{area,focus:true});
   if(row.group==='screens')return;
   const tool={people:peopleTool,personal:personalTool,travel:travelTool,gifts:giftTool,sizes:sizeTool,replacements:replacementTool,rewards:rewardTool,
-    subscriptions:subscriptionTool,trips:tripTool,reminders:reminderTool,finance:financeTool}[row.tool];
-  await tool?.refresh?.();if(row.tool==='rewards'){rewardTool.scope(row.scope||(row.group?'cards':'memberships'));rewardTool.view(row.view||'wallet',row.query);}
+    subscriptions:subscriptionTool,trips:tripTool,reminders:reminderTool,finance:financeTool,planning:planningTool}[row.tool];
+  await tool?.refresh?.();tool?.show?.(row);if(row.tool==='rewards'){rewardTool.scope(row.scope||(row.group?'cards':'memberships'));rewardTool.view(row.view||'wallet',row.query);}
   if(row.tool!=='rewards')focusInfoRecord(document.getElementById(`capability-${row.tool}`),row);
 }
 const moreRoot=document.getElementById('capability-more');moreRoot.replaceChildren(MoreView({mobile:true}));
@@ -150,7 +153,7 @@ function showScreen(screen,{area='',view='',focus=false}={}){
   if(screen==='travel'||screen==='documents')travelTool.setScope(screen==='documents'?'documents':'memberships');
   // A tool shown again reads its records again, so none needs a Refresh button
   // (UI-64); the first showing follows its mount, which read them already.
-  const reread={reminders:reminderTool,finance:financeTool,personal:personalTool,health:healthTool,gifts:giftTool,sizes:sizeTool,replacements:replacementTool,taxes:taxTool}[screen];
+  const reread={reminders:reminderTool,finance:financeTool,planning:planningTool,personal:personalTool,health:healthTool,gifts:giftTool,sizes:sizeTool,replacements:replacementTool,taxes:taxTool}[screen];
   if(reread&&shown.has(screen))reread.refresh();
   shown.add(screen);
   if(screen==='rewards'){rewardTool.scope(area==='info'?'memberships':'cards');rewardTool.refresh({quiet:true});if(view)rewardTool.view(view);}

@@ -1,5 +1,5 @@
 import {withOwnerContext} from './owner-context.js';
-import {chooseTaskModel,taskPolicy} from './model-policy.js';
+import {chooseTaskModel,taskPolicy,TASK_POLICIES,PROMPT_CHARACTERS} from './model-policy.js';
 import {providerFor} from '../../chrome-sidebar/src/ai-providers.js';
 const fail=(status,message)=>{throw {status,message};};
 export function providerConfig(connection) {
@@ -44,13 +44,16 @@ function contentParts(content){
       return {type:'text',text:part.text};
     }
     if(part.type==='image')return imagePart(part.dataUrl??part.url);
-    return fail(400,'Content parts must be text or image.');
+    // A file the provider is already holding, named by the id it gave it.
+    if(part.type==='file'&&/^file-[A-Za-z0-9_-]{6,120}$/.test(part.id||''))return {type:'file',id:part.id};
+    return fail(400,'Content parts must be text, an image or a stored file.');
   });
   if(parts.filter(part=>part.type==='image').length>MAX_IMAGES)fail(400,`Send at most ${MAX_IMAGES} images.`);
   return parts;
 }
 export const partsLength=parts=>parts.reduce((total,part)=>total+(part.type==='text'?part.text.length:0),0);
 export const partsImages=parts=>parts.filter(part=>part.type==='image').length;
+const partsFiles=parts=>parts.filter(part=>part.type==='file').length;
 export const messageImages=messages=>messages.reduce((total,message)=>total+partsImages(contentParts(message.content)),0);
 
 export function generationInput(input,connection) {
@@ -61,7 +64,8 @@ export function generationInput(input,connection) {
   const messages=input.messages.map(message=>{
     if (!message || !['system','user','assistant'].includes(message.role)) fail(400,'Messages must contain a supported role and nonempty text.');
     const parts=contentParts(message.content);
-    if (message.role!=='user' && partsImages(parts)) fail(400,'Only a user message may carry an image.');
+    if (message.role!=='user' && partsImages(parts)+partsFiles(parts)) fail(400,'Only a user message may carry an image.');
+    if (partsFiles(parts) && connection?.provider!=='openai') fail(400,'Reading a stored file needs the OpenAI connection.');
     length+=partsLength(parts);
     return {role:message.role,content:parts};
   });
@@ -72,7 +76,8 @@ export function generationInput(input,connection) {
   // 24,000 characters of statement or page a device is allowed to send, and the
   // two together went over a ceiling set for the text alone. A page long enough
   // to reach it was refused for the length of the prompt asking about it.
-  if (length>40000) fail(400,'The prompt is too long (40,000 characters maximum).');
+  const ceiling=(Object.hasOwn(TASK_POLICIES,input.task||'')&&TASK_POLICIES[input.task].characters)||PROMPT_CHARACTERS;
+  if (length>ceiling) fail(400,`The prompt is too long (${ceiling.toLocaleString('en-US')} characters maximum).`);
   if (!messages.some(message=>message.role==='user')) fail(400,'A user message is required.');
   const maxTokens=input.maxTokens??2048;
   if (!Number.isInteger(maxTokens)||maxTokens<128||maxTokens>8192) fail(400,'Output limit must be between 128 and 8,192 tokens.');
@@ -83,12 +88,13 @@ const joinText=parts=>parts.filter(part=>part.type==='text').map(part=>part.text
 // so adding image support changes nothing about the requests every existing
 // task sends. The structured form appears only when a picture is present.
 function renderContent(format,parts){
-  if(!partsImages(parts))return joinText(parts);
+  if(!partsImages(parts)&&!partsFiles(parts))return joinText(parts);
   if(format==='anthropic')return parts.map(part=>part.type==='text'
     ?{type:'text',text:part.text}
     :{type:'image',source:{type:'base64',media_type:part.media,data:part.data}});
   if(format==='responses')return parts.map(part=>part.type==='text'
     ?{type:'input_text',text:part.text}
+    :part.type==='file'?{type:'input_file',file_id:part.id}
     :{type:'input_image',image_url:`data:${part.media};base64,${part.data}`});
   return parts.map(part=>part.type==='text'
     ?{type:'text',text:part.text}

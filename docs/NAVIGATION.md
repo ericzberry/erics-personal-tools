@@ -8,7 +8,7 @@ The menu does not expose each data store as a separate destination.
 - **Today** combines weather, Quick add and Needs attention. Reminders is its
   second view for managing dates. The embedded attention list retains its passkey
   gate, with explicit unlock so opening the weather does not raise a prompt.
-- **Money** contains Net worth (formerly Finance), Cards & benefits,
+- **Money** contains Net worth (formerly Finance), Financial planning, Cards & benefits,
   Subscriptions, and Taxes. The finance storage paths and existing URLs stay valid.
 - **Travel** contains Plans and Documents. The document view filters the existing
   travel store to Passport, Visa and Trusted traveler; memberships remain in Info.

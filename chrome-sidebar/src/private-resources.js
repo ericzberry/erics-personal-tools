@@ -12,6 +12,7 @@ import {walletOffline} from './wallet-offline.js';
 import {programsOffline} from './program-offline.js';
 import {perksOffline} from './perks-offline.js';
 import {financeOffline} from './finance-offline.js';
+import {planningOffline} from './planning-offline.js';
 import {personalOffline,personalImagesOffline} from './personal-offline.js';
 import {healthOffline,healthDrafts} from './health-offline.js';
 import {dailyWeather} from './weather.js';
@@ -46,6 +47,7 @@ export const PRIVATE_RESOURCES=Object.freeze({
   programs:programsOffline,
   perks:perksOffline,
   finance:financeOffline,
+  planning:planningOffline,
   personal:personalOffline,
   personalImages:personalImagesOffline,
   health:healthOffline,

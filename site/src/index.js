@@ -3,7 +3,7 @@
 // HTML from a Worker with no bindings, no cookies, and no request body ever
 // read; everything that touches data stays behind tools.ezberry.net.
 
-const UPDATED='11 September 2026';
+const UPDATED='1 January 2027';
 
 const STYLE=`
 :root{--paper:#f7f6f2;--surface:#fffefa;--ink:#203b33;--muted:#626f67;--forest:#173e37;--sage:#e8eee5;--line:#dedfd5;--accent:#ad8050;color-scheme:light}
@@ -44,7 +44,9 @@ const PRIVACY=page('Privacy — Eric’s Tools',`
 <p>Eric’s Tools has one user: its owner. There are no accounts and nothing
 offered to the public.</p>
 <p>With the owner’s permission the app connects to Google Drive, and uses that
-access only to file documents into a folder in the owner’s own Drive. The
+access only to file documents into a folder in the owner’s own Drive, and to
+read back a document there or one the owner links to or adds. A document being
+read is sent to the AI provider the owner has connected. The
 connection is stored encrypted, and removing it in the app or at
 <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>
 ends the access.</p>

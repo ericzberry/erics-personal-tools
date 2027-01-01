@@ -10,6 +10,7 @@ import {readTaxDocument} from './taxes.js';
 import {personal} from './personal.js';
 import {personalImages} from './personal-images.js';
 import {health} from './health.js';
+import {planning,readPlanning,keepScan,MAX_PLANNING_BYTES} from './planning.js';
 import {subscriptions,readSubscriptions,researchSubscriptions} from './subscriptions.js';
 import {reminders} from './reminders.js';
 import {gifts} from './gifts.js';
@@ -166,12 +167,14 @@ export default {
         await env.DB.prepare('SELECT id FROM ai_connections LIMIT 1').all();
         return json({ok: true, service: 'erics-tools-api', version: 2});
       }
-      const operation=/^\/v1\/ai-connections\/([a-f0-9-]{36})\/(models|test|generate|restaurants|restaurant-intent|card-category|card-research|card-benefits|balance-intake|finance-intake|tax-intake|capture|subscription-intake|subscription-research|purchase-research)$/.exec(path);
+      const operation=/^\/v1\/ai-connections\/([a-f0-9-]{36})\/(models|test|generate|restaurants|restaurant-intent|card-category|card-research|card-benefits|balance-intake|finance-intake|tax-intake|capture|subscription-intake|subscription-research|purchase-research|planning-intake|planning-scan)$/.exec(path);
       if(operation){
         const [,id,action]=operation;
         if(request.method!==(action==='models'?'GET':'POST'))return json({error:'Method not allowed.'},405);
         const connection=await savedConnection(id,env);
         if(action==='models')return json(await listModels(connection));
+        if(action==='planning-scan')return json(await keepScan(connection,request));
+        if(action==='planning-intake')return json(await readPlanning(connection,JSON.parse(await readValue(request,MAX_PLANNING_BYTES))));
         const input=JSON.parse(await readValue(request, ['finance-intake','tax-intake','subscription-intake'].includes(action)?MAX_AI_BYTES:MAX_BYTES));
         if(action==='card-category')return json(await classifyPurchase(connection,input));
         if(action==='card-research')return json(await researchCard(connection,input));
@@ -201,6 +204,7 @@ export default {
       if(path==='/v1/personal-images'||path.startsWith('/v1/personal-images/'))return await personalImages(request,env,readValue,json);
       if(path==='/v1/personal'||path.startsWith('/v1/personal/'))return await personal(request,env,readValue,json);
       if(path==='/v1/health'||path.startsWith('/v1/health/'))return await health(request,env,readValue,json);
+      if(path==='/v1/planning'||path.startsWith('/v1/planning/'))return await planning(request,env,readValue,json);
       if(path==='/v1/subscriptions'||path.startsWith('/v1/subscriptions/'))return await subscriptions(request,env,readValue,json);
       if(path==='/v1/reminders'||path.startsWith('/v1/reminders/'))return await reminders(request,env,readValue,json);
       if(path==='/v1/gifts'||path.startsWith('/v1/gifts/'))return await gifts(request,env,readValue,json);

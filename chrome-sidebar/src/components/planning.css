@@ -1,0 +1,31 @@
+@import url('./travel.css');
+@import url('./finance.css');
+.planning .footnote:empty,.planning .notice:empty{display:none}
+.planning .finance-totals:empty{display:none}
+/* A term is read as a sentence under its name, so it keeps the body's ink and
+   measure rather than a figure row's. */
+.planning .record-line{row-gap:2px}
+.planning .planning-terms .record-row p,.planning-draft .record-row p{margin:0;max-width:68ch;overflow-wrap:anywhere}
+.planning .portfolio-group>.record-group{margin-block:10px}
+.planning .portfolio-group>.record-group>button{justify-self:start;margin-block-start:4px}
+.planning-exemptions{display:grid;gap:18px}
+.planning-draft{display:grid;gap:12px}
+#planning-review{display:grid;gap:12px;margin-block-start:10px}
+.planning-choices{display:grid;gap:2px}
+#planning-form{display:grid;gap:8px;margin-block-start:10px}
+/* Four figures a year, each column ending on one edge. */
+.planning-years{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.planning-years>*{text-align:end;white-space:nowrap}
+.planning-years>:nth-child(4n+1){text-align:start}
+.planning-years strong{font-weight:450}
+.planning-year-head{color:var(--wallet-muted);font-size:11px}
+/* A trust and a gift carry two verbs, where a ledger line carries three. A row
+   with none — an asset, an exemption — keeps no slot for them on touch, so its
+   amount ends at the edge and its name has the room. */
+.finance-ledger.planning{--verbs:2}
+.finance-ledger.planning .record-line>.record-figure>.action-group:empty{display:none}
+.finance-ledger.planning .record-meta{white-space:normal;overflow-wrap:anywhere}
+.planning .finance-totals{padding-block-end:10px}
+.planning .portfolio-group>.footnote{margin:8px 0 0}
+.finance-ledger.planning .record-row>.footnote{margin:2px 0 0}
+.planning .record-row a{color:var(--wallet-forest);text-underline-offset:3px}

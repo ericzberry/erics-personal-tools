@@ -250,6 +250,20 @@ async function multipart(env,request,fetcher,{fileId,metadata,bytes,mimeType}){
   return driveFetch(env,request,fetcher,target,{method:fileId?'PATCH':'POST',headers:{'Content-Type':contentType},body});
 }
 
+// One file's bytes, streamed rather than held. A Google document travels as
+// the PDF Google makes of it.
+async function fileResponse(env,request,fetcher,file,gone){
+  const native=String(file.mimeType||'').startsWith(NATIVE_PREFIX),at=`/files/${encodeURIComponent(file.id)}`;
+  if(Number(file.size)>MAX_HANDOFF_BYTES)fail(413,`That document is ${(Number(file.size)/1000000).toFixed(1)} MB. Documents up to ${MAX_HANDOFF_BYTES/1000000} MB can be handed over.`);
+  const name=native?`${file.name}.pdf`:file.name,type=native?'application/pdf':file.mimeType||'application/octet-stream';
+  const media=await driveFetch(env,request,fetcher,native?`${at}/export?mimeType=application%2Fpdf`:`${at}?alt=media&supportsAllDrives=true`,{},{raw:true,notFound:gone});
+  const length=media.headers.get('Content-Length');
+  return new Response(media.body,{headers:{'Content-Type':type,...(length?{'Content-Length':length}:{}),
+    'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+    'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+}
+
+const DRIVE_FILE_ID=/^[A-Za-z0-9_-]{10,200}$/;
 // --- The routes.
 export async function drive(request,env,readValue,json,fetcher=fetch){
   const url=new URL(request.url),path=url.pathname;
@@ -327,20 +341,31 @@ export async function drive(request,env,readValue,json,fetcher=fetch){
   // identifying rides in the URL.
   if(path==='/v1/drive/file'&&method==='GET'){
     const id=url.searchParams.get('id')||'';
-    if(!/^[A-Za-z0-9_-]{10,200}$/.test(id))fail(400,'Choose a filed document.');
+    if(!DRIVE_FILE_ID.test(id))fail(400,'Choose a filed document.');
     const gone='That document is no longer in the tax folder.';
     const file=await driveFetch(env,request,fetcher,`/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,name,mimeType,size,parents,trashed`,{},{notFound:gone});
     if(file.trashed||isFolder(file)||!await insideTaxFolder(env,request,fetcher,file))fail(404,gone);
-    const native=String(file.mimeType||'').startsWith(NATIVE_PREFIX);
-    if(Number(file.size)>MAX_HANDOFF_BYTES)fail(413,`That document is ${(Number(file.size)/1000000).toFixed(1)} MB. Documents up to ${MAX_HANDOFF_BYTES/1000000} MB can be handed over.`);
-    const name=native?`${file.name}.pdf`:file.name,type=native?'application/pdf':file.mimeType||'application/octet-stream';
-    const media=await driveFetch(env,request,fetcher,native
-      ?`/files/${encodeURIComponent(id)}/export?mimeType=application%2Fpdf`
-      :`/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`,{},{raw:true,notFound:gone});
-    const length=media.headers.get('Content-Length');
-    return new Response(media.body,{headers:{'Content-Type':type,...(length?{'Content-Length':length}:{}),
-      'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
-      'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+    return fileResponse(env,request,fetcher,file,gone);
+  }
+
+  // One document the owner pasted the link of, from anywhere in their Drive.
+  // This is the one read outside the tax folder, and it reads only the file it
+  // is given the id of: nothing here lists, searches by content, or writes.
+  if(path==='/v1/drive/document'&&method==='GET'){
+    const id=url.searchParams.get('id')||'',gone='That document is not in the connected Google Drive.';
+    if(!DRIVE_FILE_ID.test(id))fail(400,'Paste the link to a document in Google Drive.');
+    const file=await driveFetch(env,request,fetcher,`/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,name,mimeType,size,trashed`,{},{notFound:gone});
+    if(file.trashed)fail(404,'That document is in the Drive trash.');
+    if(isFolder(file))fail(400,'That link is a folder. Use the link to the document itself.');
+    return fileResponse(env,request,fetcher,file,gone);
+  }
+  // Where a dropped document already is in Drive, by its exact name and size,
+  // so its link need not be looked up. The name travels in the body.
+  if(path==='/v1/drive/find'&&method==='POST'){
+    const input=await body(),name=typeof input.name==='string'?input.name.trim():'',size=Number(input.size);
+    if(!name||name.length>300||!Number.isInteger(size)||size<=0)fail(400,'Name the document to find.');
+    const found=await driveFetch(env,request,fetcher,listing({q:`name = '${quote(name)}' and trashed = false`,fields:'files(id,name,size)',pageSize:'20'}));
+    return json({files:(found.files||[]).filter(file=>Number(file.size)===size).map(file=>({id:file.id,name:file.name}))});
   }
 
   // What is already filed for a year, so a document is not filed twice under

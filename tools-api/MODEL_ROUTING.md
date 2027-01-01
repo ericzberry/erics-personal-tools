@@ -53,6 +53,11 @@ is marked `vision` only where image input is known to be supported; an unmarked
 model is simply never chosen for an image, which surfaces as a clear "no model
 available" rather than a provider error.
 
+`planning.intake` names `gpt-5.6-terra`, with 8,000 output tokens, no web tool,
+a 330,000-character input ceiling of its own and a $0.60 estimated request
+ceiling. A scanned PDF travels as a stored file, counts as `FILE_TOKENS`, and
+needs the OpenAI connection and a `vision` model.
+
 `finance.intake` names `gpt-5.6-terra`, with 7,000 output tokens, no web tool,
 and a $0.12 estimated request ceiling.
 

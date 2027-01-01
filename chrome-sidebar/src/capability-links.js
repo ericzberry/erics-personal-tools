@@ -106,10 +106,11 @@ export const openRemindersTool=panelTool('reminders',(root,options)=>import('./r
 export const openCardsTool=panelTool('cards',(root,options)=>import('./cards-page.js').then(({mountExtensionCards})=>mountExtensionCards(root,options)));
 export const openAdvisorTool=panelTool('advisor',(root,options)=>import('./advisor-page.js').then(({mountExtensionAdvisor})=>mountExtensionAdvisor(root,options)));
 export const openPersonalTool=panelTool('personal',(root,options)=>import('./personal-page.js').then(({mountExtensionPersonal})=>mountExtensionPersonal(root,options)));
+export const openPlanningTool=panelTool('planning',(root,options)=>import('./planning-page.js').then(({mountExtensionPlanning})=>mountExtensionPlanning(root,options)));
 export const openHealthTool=panelTool('health',(root,options)=>import('./health-page.js').then(({mountExtensionHealth})=>mountExtensionHealth(root,options)));
 
 const PANEL_TOOLS={people:openPeopleTool,trips:openTripsTool,attention:openAttentionTool,subscriptions:openSubscriptionsTool,travel:mountTravelTool,finance:openFinanceTool,taxes:openTaxesTool,
-  gifts:openGiftsTool,sizes:openSizesTool,replacements:openReplacementsTool,reminders:openRemindersTool,cards:openCardsTool,advisor:openAdvisorTool,personal:openPersonalTool,health:openHealthTool};
+  gifts:openGiftsTool,sizes:openSizesTool,replacements:openReplacementsTool,reminders:openRemindersTool,cards:openCardsTool,advisor:openAdvisorTool,personal:openPersonalTool,health:openHealthTool,planning:openPlanningTool};
 // A tool opened again reads its records again, so no tool needs a Refresh
 // button to show what changed on another device (UI-64). The first opening is
 // the mount, which reads them already; an editor with unsaved work is left as

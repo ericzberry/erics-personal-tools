@@ -16,16 +16,17 @@ import {usableCatalogs} from './card-data.js';
 import {reminderDue,duePhrase} from './reminder-data.js';
 import {annualCost} from './subscription-data.js';
 import {portfoliosOf,holdingsOf,propertiesOf} from './finance-data.js';
+import {trustsOf,giftsOf,returnsOf} from './planning-data.js';
 import {money} from './money.js';
 import {CAPABILITIES,APP_AREAS,capabilityLabel} from './capabilities.js';
 
-export const SEARCH_SOURCES=Object.freeze(['travel','personal','people','rewards','perks','programs','cards','reminders','subscriptions','trips','sizes','gifts','replacements','finance']);
+export const SEARCH_SOURCES=Object.freeze(['travel','personal','people','rewards','perks','programs','cards','reminders','subscriptions','trips','sizes','gifts','replacements','finance','planning']);
 // These tools open with the passkey, so their records join the list only
 // while the vault is open.
-export const LOCKED_SOURCES=Object.freeze(['personal','people','subscriptions','finance']);
+export const LOCKED_SOURCES=Object.freeze(['personal','people','subscriptions','finance','planning']);
 export const SEARCH_GROUPS=Object.freeze([
   ['numbers','Numbers & documents'],['cards','Cards'],['perks','Perks'],['offers','Offers'],['points','Points & memberships'],
-  ['people','People & places'],['reminders','Reminders'],['subscriptions','Subscriptions'],['trips','Trips'],['finance','Net worth'],
+  ['people','People & places'],['reminders','Reminders'],['subscriptions','Subscriptions'],['trips','Trips'],['finance','Net worth'],['planning','Trusts & gifts'],
   ['sizes','Sizes'],['gifts','Gifts'],['replacements','Buy again'],['screens','Go to']]);
 const CALLED=[
   [/trusted|global entry|precheck|nexus|\bclear\b/i,'known traveler number ktn global entry tsa precheck pass id pin'],
@@ -73,6 +74,10 @@ export function searchRecords(data={},{today=new Date().toISOString().slice(0,10
   const ledger=data.finance||[];
   for(const [list,word] of [[portfoliosOf(ledger),'portfolio account'],[holdingsOf(ledger),'fund holding'],[propertiesOf(ledger),'property house home']])
     for(const r of list)add({group:'finance',tool:'finance',id:r.id,title:r.name,words:word});
+  for(const r of trustsOf(data.planning))add({group:'planning',tool:'planning',id:r.id,title:r.name,detail:said(r.terms.trustees?.text),
+    words:`trust estate plan agreement ${Object.values(r.terms).map(term=>term.text).join(' ')}`});
+  for(const r of giftsOf(data.planning))add({group:'planning',tool:'planning',id:r.id,title:`${r.donor} to ${r.to}`,detail:r.date,figure:money(r.amount),words:'gift exemption'});
+  for(const r of returnsOf(data.planning))add({group:'planning',tool:'planning',id:r.id,title:`${r.year} gift tax return`,detail:r.donor,words:'form 709 exemption gst'});
   const screens=[...APP_AREAS.flatMap(area=>area.views),...CAPABILITIES.map(item=>item.id)].filter((id,at,all)=>all.indexOf(id)===at&&!['attention','more','rankings'].includes(id));
   for(const id of screens)add({group:'screens',tool:id,id:`screen:${id}`,title:capabilityLabel(id),query:''});
   return rows;

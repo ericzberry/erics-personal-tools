@@ -15,6 +15,12 @@ export const MODEL_CATALOG = [
 // What one downscaled page costs in input tokens. Deliberately generous: an
 // underestimate here would let a request past the task's cost ceiling.
 export const IMAGE_TOKENS = 1700;
+// What a scanned PDF is assumed to cost: a hundred pages, each read as a
+// picture. The Worker never counts the pages, so it assumes a long one.
+export const FILE_TOKENS = 170000;
+// The most text one request may carry, instructions included. A task that
+// reads a whole document states a larger `characters` of its own.
+export const PROMPT_CHARACTERS = 40000;
 export const TASK_POLICIES = {
   'cards.category':{label:'Purchase reading',level:1,outputTokens:600,web:false,maxCost:0.01},
   'cards.research':{label:'Card issuer research',level:3,outputTokens:4000,web:true,maxCost:0.10},
@@ -85,6 +91,10 @@ export const TASK_POLICIES = {
   // Terra follows them and still answers without reasoning first, which is the
   // whole reason it is here rather than the reasoning model above it.
   'finance.intake':{label:'Finance reading',model:'gpt-5.6-terra',level:3,outputTokens:7000,web:false,maxCost:0.12},
+  // A whole trust agreement at once, because its definitions, its dispositive
+  // terms and the powers that qualify them are fifty pages apart. Read once per
+  // document, so the ceiling is a dollar figure nobody meets twice.
+  'planning.intake':{label:'Trust document reading',model:'gpt-5.6-terra',level:3,outputTokens:8000,characters:330000,web:false,maxCost:0.6},
   'capture.note':{label:'Quick note reading',level:1,outputTokens:500,web:false,maxCost:0.01},
   'email.summary':{label:'Email summary',model:'gpt-5.6-terra',level:3,outputTokens:700,web:false,maxCost:0.04},
   // A reply goes out over Eric's name in Eric's voice, so it uses the model he
@@ -118,7 +128,8 @@ export function measureInput(input={}) {
   const parts=(input.messages||[]).flatMap(contentOf);
   return {
     characters:parts.reduce((total,part)=>total+(part?.type==='text'&&typeof part.text==='string'?part.text.length:0),0),
-    images:parts.filter(part=>part?.type==='image').length
+    images:parts.filter(part=>part?.type==='image').length,
+    files:parts.filter(part=>part?.type==='file').length
   };
 }
 // How long the answer itself may take. A task's time budget follows the size of
@@ -140,12 +151,12 @@ export const taskTimeout=maxTokens=>
 export function taskPolicy(task,input={}) {
   if(!Object.hasOwn(TASK_POLICIES,task))throw {status:400,message:'Unknown AI task. Register its capability and cost policy first.'};
   const policy={...TASK_POLICIES[task]};
-  const {characters,images}=measureInput(input);
+  const {characters,images,files}=measureInput(input);
   // Email summaries use Eric’s explicitly selected Terra model.
   if(task==='restaurant.research'&&input.search?.mode==='category'&&input.search?.limit>12)policy.level=3;
   if(task==='restaurant.discovery'&&(input.intent?.requirements||[]).some(item=>item.kind==='editorial'))policy.level=3;
-  return {...policy,task,images,vision:images>0,
-    inputTokens:(Math.ceil(characters/3)||(policy.web?6000:1000))+images*IMAGE_TOKENS};
+  return {...policy,task,images,vision:images+files>0,
+    inputTokens:(Math.ceil(characters/3)||(policy.web?6000:1000))+images*IMAGE_TOKENS+files*FILE_TOKENS};
 }
 // Every action the app can ask a model to do, as the settings screen lists
 // them: the action's own name, what it needs from a model, and the models that

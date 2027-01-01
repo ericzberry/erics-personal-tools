@@ -32,7 +32,7 @@ export function mountPanelHome(root=document.getElementById('home-birthdays')){
       selectCapability(row.destination||row.tool,{area});
       if(row.group==='screens'){await openPanelTool(row.tool==='documents'?'travel':row.tool);if(row.tool==='travel'||row.tool==='documents')(await openPanelTool('travel'))?.setScope(row.tool==='documents'?'documents':'memberships');return;}
       if(row.tool==='rewards'){const {rewardsTool}=await import('./rewards.js');rewardsTool.scope(row.scope||(row.group?'cards':'memberships'));await rewardsTool.refresh({quiet:true});rewardsTool.view(row.view||'wallet',row.query);}
-      else {const target=await openPanelTool(row.tool);await target?.ready;if(row.tool==='travel')target?.setScope(row.destination==='documents'?'documents':'memberships');await target?.refresh?.();}
+      else {const target=await openPanelTool(row.tool);await target?.ready;if(row.tool==='travel')target?.setScope(row.destination==='documents'?'documents':'memberships');await target?.refresh?.();target?.show?.(row);}
       if(row.tool!=='rewards')focusInfoRecord(document.getElementById(`${row.tool}-tool`),row);
   }
   const bar=Stack([],{id:'search-tool'});

@@ -4439,3 +4439,15 @@ they work offline once downloaded. They are not in the Drive backups. Apply
 [docs/PROTECTED_SECTIONS.md](../docs/PROTECTED_SECTIONS.md#photos-of-a-document).
 Checked in `tests/vault-gate.test.js`, `tools-api/tests/finance.test.js` and
 `tools-api/tests/backup.test.js`. Archive: `release/erics-sidebar-0.6.321.zip`.
+
+## Financial planning (0.6.322 / mobile 0.1.265)
+
+A new section under Money. Give it a trust document — a file, a Google Drive
+link, or a sentence — and it reads out what defines the trust, for review
+before anything is saved. Each trust then shows its assets from Net worth, its
+documents as Drive links, and its terms with the article each came from. A
+second tab keeps the year's lifetime gift, GST, annual and New York figures,
+with what each person has used and has left. See [docs/PLANNING.md](../docs/PLANNING.md).
+Needs `planning-schema.sql` applied before the Worker is deployed.
+Checked in `tests/planning-data.test.js`, `tests/planning-tool.test.js` and
+`tools-api/tests/planning.test.js`. Archive: `release/erics-sidebar-0.6.322.zip`.
