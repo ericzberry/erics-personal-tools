@@ -229,7 +229,7 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   carrying no firm belongs to none of them — drawn as the cards under
   Institutions on the ledger's page by `InstitutionCard` in
   `components/finance-overview.js`),
-  `personal-data.js`/`personal-offline.js`,
+  `personal-data.js`/`personal-offline.js`, `document-image.js` (a document photo made ready to seal),
   `health-data.js`/`health-offline.js` (the health notebook: the plaintext
   validators run on the device before sealing and after opening, `parseWhen`
   for a date kept as typed, `detectRelative` for the one sentence shape that
@@ -400,7 +400,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   `src/restaurants.js` discovery and then `src/source-fetch.js`, which reads each
   cited source and marks claims supported only where the page says so),
   `/v1/rewards`, `/v1/rewards/programs[/…]`, `/v1/perks[/snapshot|/next]` (`src/perks.js`, table `perk_documents`: the weekly lookup of what each card gives, run by the hourly trigger), `/v1/wallet[/…]`, `/v1/cards[/…]`, `/v1/travel[/…]`, `/v1/trips[/…]`, `/v1/people[/…]`,
-  `/v1/finance[/…]`, `/v1/personal[/…]`, `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
+  `/v1/finance[/…]`, `/v1/personal[/…]`, `/v1/personal-images[/…]` (sealed document photos), `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
   `/v1/push/…`, `/v1/drive/…`, `/v1/calendar/birthdays[/scan]`, `/v1/voice[/scan]`,
   `/v1/storage`, `/v1/backup[/files|/run|/restore]`, `/v1/weather`. `/v1/push/key` is public like the release route,
   because a device needs it before it can subscribe to anything. The AI-connection family
@@ -472,7 +472,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
 - Schema: `schema.sql` (`ai_connections`, `rewards_wallet`), `travel-schema.sql`
   (`travel_records`), `trips-schema.sql` (`trip_records`, additive upgrade and expiry index), `people-schema.sql` (`people_records`, additive upgrade), `cards-schema.sql` (`card_records`), `finance-schema.sql`
   (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`,
-  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `personal-schema.sql` (`personal_records`), `health-schema.sql` (`health_records`),
+  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `personal-schema.sql` (`personal_records`, `personal_images`), `health-schema.sql` (`health_records`),
   `reminders-schema.sql` (`reminder_records`), `gifts-schema.sql` (`gift_records`), `sizes-schema.sql` (`size_records`),
   `replacements-schema.sql` (`replacement_records`), `clearing-schema.sql` (`clearing_records`),
   `wallet-schema.sql` (`wallet_records`),

@@ -145,6 +145,7 @@ test('the daily trigger writes one verified backup of every table per quarter in
   await connectGoogle(env);await seedLedger(env);
   await env.DB.prepare("INSERT INTO app_releases (app, version, published_at) VALUES ('chrome-sidebar', '0.6.261', 'now')").run();
   await env.DB.prepare("INSERT INTO drive_tickets (id, kind, value, created_at) VALUES ('t', 'auth', 'x', 'now')").run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS personal_images (record_id TEXT, image TEXT)').run();
   const drive=fakeDrive();
   const logs=[];
   const first=await sweepBackup(env,{fetcher:drive.fetcher,now:new Date('2026-10-01T08:00:00Z'),log:line=>logs.push(line)});
@@ -161,6 +162,7 @@ test('the daily trigger writes one verified backup of every table per quarter in
   for(const name of ['finance_portfolios','finance_marks','finance_flows','drive_accounts','legacy_notes','backup_state'])
     assert.ok(names.includes(name),`${name} is in the backup`);
   assert.ok(!names.includes('drive_tickets'),'expired tickets are left out');
+  assert.ok(!names.includes('personal_images'),'document photos are left out');
   assert.equal(file.scope,'full');
   assert.deepEqual(file.apps,{'chrome-sidebar':'0.6.261'});
   // The ledger's figures are there as numbers, exactly.

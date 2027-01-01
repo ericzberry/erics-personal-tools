@@ -594,6 +594,17 @@ export function AttachmentCard({label,detail,note,tone,onRemove}){
   return RecordRow({title:label,detail,actions:[remove],extra:[note?Notice(note,{tone}):null]});
 }
 
+// A photo of a document, at the width of whatever holds it, with the side it
+// shows and — where the reader may take it away — Download at the end of that
+// line. The source is always an object URL of something already on this device.
+// Inside a card that already names it, `captioned:false` leaves the line out.
+export function DocumentImage({src,label,filename='',captioned=true}){
+  return element('figure',{className:'document-image'},[
+    captioned&&element('figcaption',{},[Strong(label),...(filename?[Link('Download',src,{download:filename,target:null,'aria-label':`Download ${filename}`})]:[])]),
+    element('img',{src,alt:label})
+  ]);
+}
+
 export const ReleaseBanner=()=>Notice('',{className:'release-banner',hidden:true});
 
 // A compact list row that opens into the value it is holding. The whole line is

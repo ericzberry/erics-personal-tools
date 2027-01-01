@@ -24,7 +24,13 @@ const HKDF_INFO = new TextEncoder().encode('erics-tools/card-secrets/v1');
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const bytes = value => new TextEncoder().encode(value);
 const random = length => crypto.getRandomValues(new Uint8Array(length));
-export const encode = value => btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+// Built in slices: one String.fromCharCode over a whole photo overflows the stack.
+export const encode = value => {
+  const source = new Uint8Array(value);
+  let text = '';
+  for (let at = 0; at < source.length; at += 0x8000) text += String.fromCharCode(...source.subarray(at, at + 0x8000));
+  return btoa(text).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+};
 const decode = value => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
 
 export function recoveryCode(raw) {
@@ -59,20 +65,22 @@ async function stretch(seed) {
 }
 // Bound to the record: an envelope moved to another entry fails to open.
 const aad = id => bytes(`erics-tools/card-secrets/v1/${id}`);
-export async function sealSecret(key, id, payload) {
+// The bytes themselves, for something that is not JSON — a photo of a document.
+// The envelope is the same one, bound to its id the same way.
+export async function sealBytes(key, id, content) {
   const iv = random(12);
-  const ciphertext = await crypto.subtle.encrypt({name: 'AES-GCM', iv, additionalData: aad(id)}, key, bytes(JSON.stringify(payload)));
+  const ciphertext = await crypto.subtle.encrypt({name: 'AES-GCM', iv, additionalData: aad(id)}, key, content);
   return JSON.stringify({v: 1, iv: encode(iv), ciphertext: encode(ciphertext)});
 }
-export async function openSecret(key, id, envelope) {
+export const sealSecret = (key, id, payload) => sealBytes(key, id, bytes(JSON.stringify(payload)));
+export async function openBytes(key, id, envelope) {
   let parsed;
   try { parsed = JSON.parse(envelope); } catch { throw Error('This protected value could not be read.'); }
   if (parsed?.v !== 1 || typeof parsed.iv !== 'string' || typeof parsed.ciphertext !== 'string') throw Error('This protected value was saved in an unsupported format.');
-  let plaintext;
-  try { plaintext = await crypto.subtle.decrypt({name: 'AES-GCM', iv: decode(parsed.iv), additionalData: aad(id)}, key, decode(parsed.ciphertext)); }
+  try { return await crypto.subtle.decrypt({name: 'AES-GCM', iv: decode(parsed.iv), additionalData: aad(id)}, key, decode(parsed.ciphertext)); }
   catch { throw Error('This passkey cannot open this protected value. Unlock with the passkey that saved it, or use your recovery code.'); }
-  return JSON.parse(new TextDecoder().decode(plaintext));
 }
+export const openSecret = async (key, id, envelope) => JSON.parse(new TextDecoder().decode(await openBytes(key, id, envelope)));
 export const isSealed = value => {
   if (!value) return false;
   try { const parsed = JSON.parse(value); return parsed?.v === 1 && typeof parsed.iv === 'string' && typeof parsed.ciphertext === 'string'; }

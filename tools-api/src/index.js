@@ -8,6 +8,7 @@ import {calendarRoutes,sweepBirthdays} from './calendar.js';
 import {voice} from './voice.js';
 import {readTaxDocument} from './taxes.js';
 import {personal} from './personal.js';
+import {personalImages} from './personal-images.js';
 import {health} from './health.js';
 import {subscriptions,readSubscriptions,researchSubscriptions} from './subscriptions.js';
 import {reminders} from './reminders.js';
@@ -123,7 +124,7 @@ export default {
       response.headers.set('Cache-Control', 'no-cache');
       response.headers.set('X-Content-Type-Options', 'nosniff');
       response.headers.set('Referrer-Policy', 'no-referrer');
-      response.headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors ${['/app/unlocked.html','/app/unlocked'].includes(url.pathname) ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`);
+      response.headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors ${['/app/unlocked.html','/app/unlocked'].includes(url.pathname) ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`);
       return response;
     }
     if(new URL(request.url).pathname==='/v1/releases/latest'){
@@ -197,6 +198,7 @@ export default {
       if(path==='/v1/rewards')return await rewardsSettings(request,env,readValue,json);
       if(path==='/v1/wallet'||path.startsWith('/v1/wallet/'))return await wallet(request,env,readValue,json);
       if(path==='/v1/finance'||path.startsWith('/v1/finance/'))return await finance(request,env,readValue,json);
+      if(path==='/v1/personal-images'||path.startsWith('/v1/personal-images/'))return await personalImages(request,env,readValue,json);
       if(path==='/v1/personal'||path.startsWith('/v1/personal/'))return await personal(request,env,readValue,json);
       if(path==='/v1/health'||path.startsWith('/v1/health/'))return await health(request,env,readValue,json);
       if(path==='/v1/subscriptions'||path.startsWith('/v1/subscriptions/'))return await subscriptions(request,env,readValue,json);

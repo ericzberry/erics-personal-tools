@@ -4427,3 +4427,15 @@ view, rather than the top of a tool. The arrow still opens a row in place. Benef
 names with "Visits" or a plus sign are now found on Amex's page. Checked in
 `tests/attention-tools.test.js` and `tests/card-update.test.js`. Archive:
 `release/erics-sidebar-0.6.320.zip`.
+
+## Photos of a passport or license (0.6.321 / mobile 0.1.264)
+
+A Personal information record can hold a photo of a document's front and back,
+with or without a number beside it. Each is redrawn on the device (no camera
+location or time), encrypted there with the passkey's key, and stored where the
+Worker cannot open it. Show opens them for a minute, Download saves a copy, and
+they work offline once downloaded. They are not in the Drive backups. Apply
+`personal-schema.sql` before deploying. The design is in
+[docs/PROTECTED_SECTIONS.md](../docs/PROTECTED_SECTIONS.md#photos-of-a-document).
+Checked in `tests/vault-gate.test.js`, `tools-api/tests/finance.test.js` and
+`tools-api/tests/backup.test.js`. Archive: `release/erics-sidebar-0.6.321.zip`.

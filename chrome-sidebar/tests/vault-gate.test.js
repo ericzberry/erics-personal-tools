@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {mountVaultGate} from '../src/vault-gate.js';
 import {mountPersonal} from '../src/personal.js';
+import {personalOffline,personalImagesOffline} from '../src/personal-offline.js';
+import {openBytes} from '../src/secret-vault.js';
 import {mountFinance} from '../src/finance.js';
 import {sealSecret,openSecret} from '../src/secret-vault.js';
 import {normalizePersonal} from '../src/personal-data.js';
@@ -88,10 +90,69 @@ test('personal information loads nothing while locked and opens a value only thr
   // The record's own verbs are glyphs at the end of its line, so the action is
   // found by the name it gives a screen reader rather than by a word under it.
   [...h.document.querySelectorAll('#personal-list button')]
-    .find(button=>button.getAttribute('aria-label')==='Show the value of Synthetic passport').click();
+    .find(button=>button.getAttribute('aria-label')==='Show Synthetic passport').click();
   await settle(()=>h.document.body.textContent.includes('X1234567'));
   assert.match(h.document.getElementById('personal-list').textContent,/X1234567 · Synthetic notes/);
   tool.stop();h.restore();
+});
+
+test('a photo of a document is sealed before it leaves, opens only on its own side, and goes with its record',async()=>{
+  const h=harness(),vault=fakeVault();
+  await vault.key();
+  const made=[],let_go=[],{createObjectURL,revokeObjectURL}=URL;
+  URL.createObjectURL=blob=>{made.push(blob);return `blob:synthetic-${made.length}`;};
+  URL.revokeObjectURL=url=>{let_go.push(url);};
+  const photo=Uint8Array.from({length:90000},(_,at)=>at%251);
+  const memory=()=>{const data=new Map();return {data,read:async(name,token)=>structuredClone(data.get(name+token)??null),write:async(name,token,value)=>{data.set(name+token,structuredClone(value));},remove:async(name,token)=>{data.delete(name+token);}};};
+  const cloud={records:new Map(),images:new Map()},sent=[];
+  const remote=async(token,url,{method='GET',value}={})=>{
+    sent.push([method,url]);
+    const pictures=url.startsWith('/v1/personal-images'),kept=pictures?cloud.images:cloud.records;
+    const id=url.replace(pictures?'/v1/personal-images':'/v1/personal','').slice(1);
+    if(method==='GET'&&(!id||id==='snapshot'))return {records:[...kept.values()].map(row=>pictures?{id:row.id,revision:row.revision}:row)};
+    if(method==='GET')return {record:kept.get(id)};
+    if(method==='DELETE'){kept.delete(id);return {ok:true};}
+    const row={...value,id,revision:value.operation};kept.set(id,row);
+    return {record:pictures?{id,revision:row.revision}:row};
+  };
+  const store=memory(),options={store,remote,online:()=>true,locks:null};
+  const tool=mountPersonal(h.document.querySelector('main'),{vault,credentials:{get:async()=>'token'},
+    offline:personalOffline(options),images:personalImagesOffline(options),
+    prepareImage:async()=>({blob:new Blob([photo],{type:'image/jpeg'}),width:2000,height:1400})});
+  const $=id=>h.document.getElementById(`personal-${id}`);
+  const press=name=>[...h.document.querySelectorAll('button')].find(button=>button.getAttribute('aria-label')===name||button.textContent===name).click();
+  const choose=side=>{Object.defineProperty($(`${side}-file`),'files',{configurable:true,value:[new File([photo],'scan.jpg')]});$(`${side}-file`).dispatchEvent(new h.window.Event('change'));};
+  await settle(()=>!$('save').disabled);
+  $('editor').open=true;
+  $('label').value='Synthetic license';
+  // linkedom reads no value off a select; a browser does.
+  Object.defineProperty($('category'),'value',{configurable:true,writable:true,value:'Identification'});
+  choose('front');choose('back');
+  await settle(()=>$('front-drop').hidden&&$('back-drop').hidden);
+  // No number typed: the photos are the record.
+  $('form').dispatchEvent(new h.window.Event('submit',{cancelable:true}));
+  await settle(()=>cloud.images.size===2);
+  const [record]=cloud.records.values(),front=cloud.images.get(`${record.id}/front`),back=cloud.images.get(`${record.id}/back`);
+  const key=await vault.key();
+  assert.deepEqual(new Uint8Array(await openBytes(key,`personal-image/${record.id}/front`,front.image)),photo);
+  await assert.rejects(openBytes(key,`personal-image/${record.id}/back`,front.image),/cannot open/);
+  assert.notEqual(front.image,back.image);
+  await settle(()=>/Front and back images/.test($('list').textContent));
+  assert.equal(h.document.querySelectorAll('#personal-list img').length,0,'no photo is shown until it is asked for');
+  // A second visit downloads no photo it already holds.
+  sent.length=0;await tool.refresh();
+  assert.deepEqual(sent.filter(([,url])=>/personal-images\/.+\//.test(url)),[]);
+  press('Show Synthetic license');
+  await settle(()=>h.document.querySelectorAll('#personal-list img').length===2);
+  const shown=[...h.document.querySelectorAll('#personal-list img')].map(image=>image.getAttribute('src'));
+  press('Hide Synthetic license');
+  assert.ok(shown.every(url=>let_go.includes(url)),'hiding lets go of the opened photos');
+  press('Delete Synthetic license');press('Delete from all devices');
+  await settle(()=>!cloud.records.size&&!cloud.images.size);
+  tool.stop();
+  assert.equal(let_go.length,made.length,'no opened photo outlives the tool');
+  URL.createObjectURL=createObjectURL;URL.revokeObjectURL=revokeObjectURL;
+  h.restore();
 });
 
 test('finance totals and readings stay behind the gate, and a saved figure goes through the validator',async()=>{

@@ -222,4 +222,6 @@ All behind the bearer token.
 | `POST /v1/backup/run` | Takes one now |
 | `POST /v1/backup/restore` | `{fileId, tables, confirm}` — a preview unless `confirm` is exactly `true`. Reads only files in the backup folder |
 
+Photos of documents (`personal_images`) are left out of every backup: a few of them outweigh the rest of the database and would push the file past the 5 MB upload, costing the ledger its backup. Restoring `personal_records` leaves the photos in place.
+
 Temporary `trip_records` research is excluded from new backups because it expires after 90 days. Family reference records remain included.

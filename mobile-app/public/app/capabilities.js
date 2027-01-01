@@ -44,7 +44,7 @@ const ai=offlineResource({resource:'ai-metadata',path:'/v1/ai-connections',store
 // that is signed in to the program's site. Its copy is downloaded like any
 // other record, so the offers stay readable with no signal.
 const stores=privateStores({remote:cloudRequest,store:protectedStore(encryptedDeviceStore())},{travel:{includeNumbers:true}});
-const {subscriptions:subscriptionStore,rewards:rewardStore,wallet:walletStore,programs:programStore,cards:cardStore,finance:financeStore,personal:personalStore,health:healthStore,healthDrafts:healthDraftStore,
+const {subscriptions:subscriptionStore,rewards:rewardStore,wallet:walletStore,programs:programStore,cards:cardStore,finance:financeStore,personal:personalStore,personalImages:personalImageStore,health:healthStore,healthDrafts:healthDraftStore,
   reminders:reminderStore,gifts:giftStore,sizes:sizeStore,replacements:replacementStore,travel:travelStore,weather}=stores;
 // What a disconnect clears: the registry's stores and the one only the phone keeps.
 const deviceCopies={...stores,ai};
@@ -63,7 +63,7 @@ const rewardTool=mountRewards(document.getElementById('capability-rewards'),{sco
   mountPay:node=>mountPurchaseAdvisor(node,{credentials,cards:cardStore,wallet:rewardStore,programs:programStore,perks:stores.perks,remote:cloudRequest,onSettings:openSettings,embedded:true}),
   mountRates:node=>mountCards(node,{credentials,offline:cardStore,wallet:rewardStore,remote:cloudRequest,purchase:false,heading:false,onChanged:()=>rewardTool.refresh({quiet:true})})});
 const financeTool=mountFinance(document.getElementById('capability-finance'),{credentials,offline:financeStore,remote:cloudRequest,onSettings:openSettings});
-const personalTool=mountPersonal(document.getElementById('capability-personal'),{credentials,offline:personalStore,onSettings:openSettings});
+const personalTool=mountPersonal(document.getElementById('capability-personal'),{credentials,offline:personalStore,images:personalImageStore,onSettings:openSettings});
 const healthTool=mountHealth(document.getElementById('capability-health'),{credentials,offline:healthStore,drafts:healthDraftStore,onSettings:openSettings});
 const reminderTool=mountReminders(document.getElementById('capability-reminders'),{credentials,offline:reminderStore,onSettings:openSettings});
 const giftTool=mountGifts(document.getElementById('capability-gifts'),{credentials,offline:giftStore,onSettings:openSettings});

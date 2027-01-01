@@ -26,8 +26,10 @@ const UPGRADES = {};
 
 // Never written into a backup: SQLite's and Cloudflare's own bookkeeping, and
 // the fifteen-minute Drive tickets, which are expired before anyone could need
-// them back.
-export const SKIPPED_TABLES = ['drive_tickets','trip_records'];
+// them back. Photos of documents stay out as well: a few of them outweigh the
+// rest of the database, and would push the file past what one upload takes —
+// which would cost the ledger its backup, not only the photos theirs.
+export const SKIPPED_TABLES = ['drive_tickets','trip_records','personal_images'];
 export const skippedTable = name => /^(sqlite_|_cf_|d1_)/.test(String(name)) || SKIPPED_TABLES.includes(name);
 
 // A cell is null, a number or a string, which JSON carries as-is. Two things it

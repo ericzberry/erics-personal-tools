@@ -20,3 +20,9 @@
 .upload-status:empty{display:none}
 /* An upload's own result is said in the shared status tones; this file no
    longer carries a second set of result colours. */
+/* A photo of a document, as wide as its holder and never wider than it reads. */
+.document-images{display:grid;gap:8px;margin-top:8px}
+.document-image{margin:0;display:grid;gap:4px;max-width:640px}
+.document-image figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px}
+@media (pointer:coarse){.document-image figcaption a{display:inline-flex;align-items:center;min-height:44px}}
+.document-image img{display:block;width:100%;height:auto;border:1px solid var(--wallet-line);border-radius:8px}

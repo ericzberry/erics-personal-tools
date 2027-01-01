@@ -729,6 +729,33 @@ makes a record findable and lets **Expiring soon** work without opening
 anything. Keep the hint short and non-identifying; it is the one part that is
 not protected.
 
+### Photos of a document
+
+A record can hold two photos: its front — a passport's photo page — and its
+back. Either makes the number optional, so a passport is a name and a photo.
+
+- **Prepared here.** `document-image.js` redraws the photo on the device: at most
+  2000px and 450 KB, as a JPEG, without the place and time a camera writes into
+  the file. The chosen file is neither kept nor sent.
+- **Sealed here.** `sealBytes` encrypts it with the vault key, bound to
+  `personal-image/<record>/<side>`, so a photo moved to another record or the
+  other side does not open. The Worker refuses anything that is not that
+  envelope and holds no key for it. No AI feature is ever given one.
+- **Kept apart.** Each is a row of `personal_images`, not part of the record, so
+  the records stay small and an older app saving one cannot drop its photos.
+  `GET /v1/personal-images` names what is held; a device fetches only a photo it
+  does not have at that revision (`personalImagesOffline`), and then has it
+  offline, under both the passkey and the device's own encryption.
+- **Shown on request.** Show opens the photos with the value, and both are put
+  away after the same minute, on Hide, and when the section locks. Download
+  writes an ordinary, unencrypted JPEG to the device; that copy is the owner's
+  to delete.
+- **Deleted together.** Deleting the record deletes its photos on the Worker.
+- **Not backed up.** `personal_images` is left out of the Drive backups
+  ([BACKUPS.md](BACKUPS.md)), which a few photos would push past their size
+  limit. D1's Time Travel covers the last days; after that the document is the
+  original.
+
 A revealed value re-hides itself after a minute, and every envelope is bound to
 its record id — an envelope moved to another record does not open.
 
@@ -785,6 +812,8 @@ offline.
 ## API and deployment
 
 `/v1/personal[/…]` reuses the generic record store in `tools-api/src/travel.js`.
+`/v1/personal-images[/<record>/<front|back>]` is `tools-api/src/personal-images.js`,
+and its table is in `tools-api/personal-schema.sql`.
 `/v1/finance[/…]` is its own handler in `tools-api/src/finance.js`, because its
 rows are not records: a portfolio is addressed as `p3`, a figure as
 `3-1-20260919`, an investment as `h3` and its capital accounts as

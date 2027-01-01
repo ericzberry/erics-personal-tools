@@ -47,7 +47,10 @@ export function mountSearch(root,{credentials,stores,content,onOpen=()=>{},vault
     if(item.value)return item.value;
     if(item.reveal==='travel')return (await stores.travel.request(await credentials.get(),`/v1/travel/${item.id}`)).record.number;
     const sealed=await vault.open(item.id,item.secret);
-    return item.reveal==='card'?sealed.number:sealed.value;
+    if(item.reveal==='card')return sealed.number;
+    // A record can hold photos of a document and no number at all.
+    if(!sealed.value)throw Error(`${item.title} has no number saved. Open it to see its images.`);
+    return sealed.value;
   }
   async function show(item){
     try{

@@ -11,6 +11,29 @@ export const PERSONAL_SECRET_MAX=24576;
 export const PERSONAL_VALUE_MAX=8000;
 export const PERSONAL_NOTES_MAX=8000;
 
+// A photo of the document itself: one of its front — a passport's photo page —
+// and one of its back. A side is a row of its own beside the record, so the
+// list of records stays small to download and an app too old to know about
+// photos cannot drop one by saving the record.
+export const PERSONAL_SIDES=Object.freeze({front:'Front',back:'Back'});
+export const PERSONAL_IMAGES_PATH='/v1/personal-images';
+// What a prepared photo may weigh, and the same photo sealed: base64 adds a
+// third, and the envelope a little more.
+export const PERSONAL_IMAGE_BYTES=450000;
+export const PERSONAL_IMAGE_SEALED_MAX=620000;
+export const personalImageId=(record,side)=>`${record}/${side}`;
+// What the envelope is bound to, so a sealed photo moved to another record, or
+// to the other side of its own, does not open.
+export const personalImageSeal=(record,side)=>`personal-image/${record}/${side}`;
+export function normalizePersonalImage(input){
+  const image=input?.image;
+  if(typeof image!=='string'||!image)fail('Choose an image to save.');
+  if(image.length>PERSONAL_IMAGE_SEALED_MAX)fail('That image is too large to save.');
+  // The exact shape the vault writes, checked without parsing half a megabyte.
+  if(!/^\{"v":1,"iv":"[A-Za-z0-9_-]{16}","ciphertext":"[A-Za-z0-9_-]{22,}"\}$/.test(image))fail('Images must be encrypted on your device before they are saved.');
+  return {image};
+}
+
 const text=(value,max,label,required=false)=>{
   if(typeof value!=='string'||value.length>max||(required&&!value.trim()))fail(`Enter ${label} (up to ${max} characters).`);
   return value.trim();
@@ -40,9 +63,10 @@ export function normalizePersonal(input,previous={}){
 }
 
 // The value and its notes travel together inside one envelope: they are sealed
-// as a pair, so notes get the same protection as the value they describe.
-export function validatePersonalPayload(payload){
-  const value=text(payload?.value??'',PERSONAL_VALUE_MAX,'the value to protect',true);
+// as a pair, so notes get the same protection as the value they describe. A
+// record that holds a photo of the document needs no number typed beside it.
+export function validatePersonalPayload(payload,{image=false}={}){
+  const value=text(payload?.value??'',PERSONAL_VALUE_MAX,'the value to protect',!image);
   const notes=text(payload?.notes??'',PERSONAL_NOTES_MAX,'notes');
   return {value,notes};
 }

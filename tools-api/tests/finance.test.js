@@ -589,3 +589,30 @@ test('a past total keeps the columns it was stated in, one row per date',async()
   assert.equal((await request(env,'/v1/finance/t20230508','DELETE',{revision:records[0].revision})).status,200);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM finance_totals').get().n,0);
 });
+
+test('a document photo is kept only sealed, listed without its content, and deleted with its record',async()=>{
+  const {sql,env}=environment('personal-schema.sql');
+  const id='33333333-3333-4333-8333-333333333333',path=`/v1/personal-images/${id}/front`;
+  const image=JSON.stringify({v:1,iv:'A'.repeat(16),ciphertext:'b'.repeat(600000)});
+  const secret=JSON.stringify({v:1,iv:'c3ludGhldGlj',ciphertext:'c3ludGhldGljLWNpcGhlcnRleHQ'});
+  const record=(await (await request(env,`/v1/personal/${id}`,'PUT',{category:'Identification',label:'Synthetic license',secret,revision:null})).json()).record;
+  assert.equal((await request(env,path,'PUT',{image,revision:null},'bad')).status,401);
+  assert.equal((await request(env,path,'GET',undefined,'bad')).status,401);
+  for(const bad of ['data:image/jpeg;base64,AAAA','',JSON.stringify({v:1,iv:'A'.repeat(16),ciphertext:'b'.repeat(30),extra:'readable'})])
+    assert.equal((await request(env,path,'PUT',{image:bad,revision:null})).status,400);
+  assert.equal((await request(env,path,'PUT',{image:'b'.repeat(700000),revision:null})).status,413);
+  assert.equal((await request(env,`/v1/personal-images/${id}/side`,'PUT',{image,revision:null})).status,404);
+  const operation='44444444-4444-4444-8444-444444444444';
+  const saved=(await (await request(env,path,'PUT',{image,revision:null,operation})).json()).record;
+  assert.equal(saved.revision,operation);
+  assert.equal((await request(env,path,'PUT',{image,revision:null,operation})).status,200,'a retry of a write that landed is not a conflict');
+  assert.equal((await request(env,path,'PUT',{image,revision:null})).status,409);
+  const {records}=await (await request(env,'/v1/personal-images')).json();
+  assert.deepEqual(records.map(({id:name,revision,image:content})=>({name,revision,content})),[{name:`${id}/front`,revision:operation,content:undefined}]);
+  assert.equal((await (await request(env,path)).json()).record.image,image);
+  assert.equal((await request(env,`/v1/personal/${id}`,'DELETE',{revision:'stale'})).status,409);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM personal_images').get().n,1,'a refused delete leaves the photo');
+  assert.equal((await request(env,`/v1/personal/${id}`,'DELETE',{revision:record.revision})).status,200);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM personal_images').get().n,0);
+  assert.equal((await request(env,path,'DELETE',{revision:operation})).status,200,'already gone is what a delete asked for');
+});
