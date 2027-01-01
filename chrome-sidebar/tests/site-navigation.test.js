@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
-import {CAPABILITIES} from '../src/capabilities.js';
-import {sitePages} from '../src/site-navigation.js';
+import {CAPABILITIES,APP_AREAS} from '../src/capabilities.js';
+import {sitePages,fullPageForTab} from '../src/site-navigation.js';
 import {SiteNavigation} from '../src/components/site-navigation.js';
 const root=new URL('../',import.meta.url);
 const html=name=>readFileSync(new URL(name,root),'utf8');
@@ -36,4 +36,15 @@ test('links open in the same tab and mark the page being read',()=>{
   assert.deepEqual(current.map(a=>a.textContent),['Net worth']);
   assert.ok(links.every(a=>!a.hasAttribute('target')&&a.textContent&&a.querySelector('svg')));
   assert.equal(nav.querySelector('select'),null);
+});
+
+test('a tab at an old area address goes to the full page, and the side panel never does',async()=>{
+  const tab={tabs:{getCurrent:async()=>({id:7})}},panel={tabs:{getCurrent:async()=>undefined}};
+  assert.equal(await fullPageForTab('?area=money',tab),'finance.html');
+  const files=new Set(readdirSync(root).filter(name=>name.endsWith('.html')));
+  for(const {id} of APP_AREAS)assert.ok(files.has((await fullPageForTab(`?area=${id}`,tab)).split('?')[0]),id);
+  assert.equal(await fullPageForTab('?area=money',panel),'','beside a page, the panel stays the panel');
+  assert.equal(await fullPageForTab('',tab),'');
+  assert.equal(await fullPageForTab('?area=https://example.invalid',tab),'');
+  assert.equal(await fullPageForTab('?area=money',undefined),'');
 });

@@ -1,6 +1,11 @@
 import {mountApp} from './components/views.js';
 import {sharedVault} from './secret-vault.js';
 import {unlockInWindow} from './vault-window.js';
+import {fullPageForTab} from './site-navigation.js';
+// A tab asking for an area belongs on that area's full page, so it leaves
+// before any of the panel is built, and nothing below runs on the way out.
+const fullPage=await fullPageForTab(location.search);
+if(fullPage){location.replace(fullPage);await new Promise(()=>{});}
 // The side panel cannot raise the passkey sheet, so every protected section in
 // it asks through a small window instead. Configured before any tool asks for
 // the shared vault, because the first request is the one that creates it.
@@ -17,7 +22,3 @@ await Promise.all([import('./sidepanel.js'),import('./context-panel.js'),import(
 await import('./home-page.js').then(({mountPanelHome})=>mountPanelHome());
 
 await import('./release-banner.js');
-
-// Full-tab area navigation uses the same shell and stable destinations.
-const area=new URL(location.href).searchParams.get('area');
-if(area)document.getElementById(`navigate-area-${area}`)?.click();

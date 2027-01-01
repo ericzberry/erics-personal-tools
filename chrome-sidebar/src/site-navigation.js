@@ -12,6 +12,16 @@ export function sitePages(){
   }).filter(group=>group.pages.length);
   return [...groups,{label:'Settings',pages:[{label:'Settings',href:'settings.html',file:'settings.html',icon:SETTINGS_ICON}]}];
 }
+// `sidepanel.html?area=money` was how a tab once opened an area: the panel's
+// narrow column in a wide window, offering to read a page beside it that is not
+// there. A tab still at that address — restored, or bookmarked — goes to the
+// area's own full page. Only a tab: Chrome answers getCurrent with nothing in
+// the side panel, which really does sit beside a page.
+export async function fullPageForTab(search,api=globalThis.chrome){
+  const area=APP_AREAS.find(a=>a.id===new URLSearchParams(search).get('area'));
+  if(!area||!await api?.tabs?.getCurrent?.())return '';
+  return CAPABILITIES.find(c=>c.id===area.default)?.href||sitePages().find(group=>group.label===area.label)?.pages[0]?.href||'';
+}
 export function mountSiteNavigation(page=document){
   const nav=SiteNavigation(sitePages(),{current:page.location.pathname.split('/').pop()});
   page.body.prepend(nav);

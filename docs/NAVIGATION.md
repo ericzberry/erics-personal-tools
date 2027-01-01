@@ -29,7 +29,9 @@ Every full page carries one sidebar, `site-navigation.js` with
 `components/site-navigation.{js,css}`. It lists every capability with an `href`,
 grouped by the same areas, and Settings; links open in the same tab. A page opts
 in with `<body class="site-page">`, the script and the sheet. Below 720px the
-same links are one scrolling row. Today's home screen, Info's collection and
+same links are one scrolling row. A tab at the old `sidepanel.html?area=`
+address is sent to that area's full page by `fullPageForTab`; the side panel never
+is. Today's home screen, Info's collection and
 Fantasy football have no full page, so they stay in the side panel.
 
 ## Info search and privacy

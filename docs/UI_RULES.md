@@ -918,5 +918,10 @@ everywhere it's the full page. Don't require a drop-down. Just make it a
 navigable App.” Each full page had a Choose an area drop-down that opened the
 side panel's narrow screen in another tab, and three pages had no way out at
 all. One sidebar now lists every page, read from the capability registry and
-grouped by area, with the page being read marked. UI-57 still holds for the side
+grouped by area, with the page being read marked. *“It doesn't make sense to
+say ‘read accounts on this page’ – it's the whole page. This is the details
+page, it should know it's in this context.”* A tab still at the old
+`sidepanel.html?area=` address therefore goes to that area's full page rather
+than drawing the panel: reading the page beside it is the side panel's offer
+alone. UI-57 still holds for the side
 panel and the phone, where six areas are the menu.
