@@ -60,10 +60,11 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
       const outcome=note?Notice('',{role:'status'}):null;if(outcome)setStatus(outcome,note.message,note.tone);
       // Cheaper plans are worth looking for only for a service being paid for.
       const find=settled&&r.state==='Active'?action(r.research?'Search again':'Find cheaper alternatives',()=>research(r)):null;
-      return RecordRow({title:r.name,figure:r.amount===null?'':money(r.amount,r.currency),detail:subscriptionDetail(r,due),
+      const entry=RecordRow({title:r.name,figure:r.amount===null?'':money(r.amount,r.currency),detail:subscriptionDetail(r,due),
         notes:alerts.map(a=>a.reason),actions:controls,
         extra:[r.notes?Note(r.notes):null,decisions.length?ActionGroup(decisions,{compact:true}):null,outcome,
           SubscriptionDetails(r,{find,open:open.has(r.id),onToggle:shown=>shown?open.add(r.id):open.delete(r.id)}),confirm]});
+      entry.dataset.record=r.id;return entry;
     });
     $('records').replaceChildren(...(rows.length?rows:loaded?[Note('No subscriptions yet.')]:[]));
     for(const key of [...subscriptionFields,'file','read','save','cancel','drop'])$(key).disabled=busy||!loaded;
@@ -197,5 +198,5 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
   resetForm();renderAttachment();render();if(gate.unlocked())refresh();
   const reload=()=>{if(!$('editor').open&&!busy&&gate.unlocked())refresh();};
   window.addEventListener('online',reload);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload();});credentials.subscribe?.(()=>{clear();refresh();});
-  return {refresh,clear,focusRecord(id){const record=records.find(r=>r.id===id);if(record)edit(record);}};
+  return {refresh,clear};
 }

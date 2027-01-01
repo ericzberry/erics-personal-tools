@@ -1,5 +1,5 @@
 import {AreaWorkspace,MoreView} from './shared/components/areas.js';
-import {mountInfo,focusInfoRecord} from './shared/info.js';
+import {mountInfo,focusInfoRecord,revealRecord} from './shared/info.js';
 import {mountSearch} from './shared/search.js';
 import {Stack} from './shared/components/ui.js';
 import {mountPeople} from './shared/people.js';
@@ -99,7 +99,7 @@ const aiLibrary=mountLibrary(document.getElementById('capability-ai'),{kind:'ai'
 async function connectionChanged(){try{if(await credentials.get())await aiLibrary.refresh();else {aiLibrary.clear();subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();}}catch{aiLibrary.clear();}}
 const travelTool=mountTravel(document.getElementById('capability-travel'),{credentials,offline:travelStore,showNumbers:true,request:travelStore.request,connectionRoot:document.getElementById('capability-connection'),onConnectionChange:connectionChanged});
 const subscriptionTool=mountSubscriptions(document.getElementById('capability-subscriptions'),{credentials,offline:subscriptionStore,remote:cloudRequest,onSettings:openSettings});
-const attentionTool=mountAttention(document.getElementById('capability-attention'),{credentials,automatic:false,stores:{reminders:reminderStore,rewards:rewardStore,travel:travelStore,personal:personalStore,finance:financeStore,subscriptions:subscriptionStore},context:{wallet:walletStore,perks:stores.perks},onSettings:openSettings,onOpen:(id,recordId,destination=id,{query='',scope='cards'}={})=>id==='rewards'?openRecord({tool:'rewards',scope,view:'wallet',query},''):navigation.show(destination,{focus:true})});
+const attentionTool=mountAttention(document.getElementById('capability-attention'),{credentials,automatic:false,stores:{reminders:reminderStore,rewards:rewardStore,travel:travelStore,personal:personalStore,finance:financeStore,subscriptions:subscriptionStore},context:{wallet:walletStore,perks:stores.perks},onSettings:openSettings,onOpen:(id,recordId,destination=id,{query='',scope='cards'}={})=>id==='rewards'?openRecord({tool:'rewards',scope,view:'wallet',query},''):openSaved(id,recordId,destination)});
 const rankings=mountLibrary(document.getElementById('capability-rankings'),{kind:'rankings',load:async()=>({value:await (await fetch('/app/data/rankings-2026.json')).json()})});
 await rankings.refresh();
 let selectedTool;
@@ -115,6 +115,12 @@ cloud.querySelector('summary').hidden=true;
 // shell mirrors the chosen screen so it can show its own device settings.
 const infoTool=mountInfo(document.getElementById('capability-info'),{credentials,stores,remote:cloudRequest,onSettings:openSettings,onOpen:row=>openRecord(row)});
 // A result opens in the tool that keeps it, filtered to it.
+// A Needs attention row's own record, or the place its figures are added.
+function openSaved(id,recordId,destination){
+  navigation.show(destination,{focus:true});
+  if(id==='finance')financeTool.update();
+  else revealRecord(document.getElementById(`capability-${id}`),recordId);
+}
 async function openRecord(row,area='info'){
   navigation.show(row.destination||row.tool,{area,focus:true});
   if(row.group==='screens')return;

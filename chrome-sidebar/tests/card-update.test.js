@@ -230,9 +230,9 @@ test('one press fills in credits it is sure of, saves each card’s list, and sa
   tool.stop();
 });
 
-const BENEFITS = [['$200 Ride Cash'], ['Example Honors™ Gold Status', 'Enrollment Required'], ['Other® Gold Elite Status'], ['The Global Lounge Collection®', 'Priority Pass Enrollment Required']];
+const BENEFITS = [['$200 Ride Cash'], ['Example Honors™ Gold Status', 'Enrollment Required'], ['Other® Gold Elite Status'], ['The Global Lounge Collection®', 'Priority Pass Enrollment Required'], ['Example Sky Club® Access'], ['$219 EXAMPLE+ Credit']];
 test('setting up a benefit opens its details on its own card, and presses nothing there', async () => {
-  for (const [name, title] of [['Example Honors Gold Status', BENEFITS[1][0]], ['Priority Pass Enrollment', BENEFITS[3][0]]]) {
+  for (const [name, title] of [['Example Honors Gold Status', BENEFITS[1][0]], ['Priority Pass Enrollment', BENEFITS[3][0]], ['Example Sky Club Visits', BENEFITS[4][0]], ['Example Plus Credit', BENEFITS[5][0]]]) {
     const {state, api} = site('amex', {cards: AMEX_CARDS, benefits: BENEFITS});
     assert.deepEqual(await openSetup({name, digits: '9007', card: 'Synthetic Platinum Card'}, {api, ...quick}), {status: 'done', message: ''});
     assert.equal(state.opened, title); assert.deepEqual(state.chosen, ['99007'], 'never the canceled card it opened on');

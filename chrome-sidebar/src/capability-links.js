@@ -72,6 +72,8 @@ export function openAttentionTool(){
       selectCapability('rewards');rewardsTool.scope(scope);await rewardsTool.refresh({quiet:true});rewardsTool.view('wallet',query);
     }else if(PANEL_TOOLS[id]||item&&!item.href){
       const {selectCapability}=await import('./navigation.js');selectCapability(destination);const tool=await openPanelTool(id);if(id==='travel')tool?.setScope(destination==='documents'?'documents':'memberships');
+      if(id==='finance')tool?.update();
+      else{const {revealRecord}=await import('./info.js');await revealRecord(document.getElementById(`${id}-tool`),recordId);}
     }else if(globalThis.chrome?.tabs?.create)chrome.tabs.create({url:chrome.runtime.getURL(item.href)});
     else location.assign(item.href);
   }}));

@@ -1698,6 +1698,8 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     if(engaged||quiet)return;
     quiet=true;gate.automatic(false);render();
   }
+  // Arriving to bring the figures up to date: the tab they are added on.
+  function update(){showPosition();$('tabs').select('add');}
   // The host watches the tab beside the panel and says which account site is
   // open, or passes nothing when the owner has moved on.
   function detected(next){
@@ -1707,5 +1709,5 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   }
   // Another view saved something. Caught up the way a return to the tab is:
   // not while a form is open under the owner's hands.
-  return {refresh,clear,changed:reload,site:detected,quiet:arrival,stop(){gate.stop();}};
+  return {refresh,clear,changed:reload,site:detected,quiet:arrival,update,stop(){gate.stop();}};
 }

@@ -160,8 +160,8 @@ known stores.
 
 ## Setting up a benefit
 
-Pressing **Set up …** in Needs attention, or its open glyph under For you, goes to
-where the benefit is enrolled in. `benefit-setup.js` names the place. Amex gives
+Pressing **Set up …** or **Use …** in Needs attention, or a setup row's open glyph
+under For you, goes to the benefit at its issuer. `benefit-setup.js` names the place. Amex gives
 its benefits no address: each is a panel on one page, for the card selected there.
 Opened plainly, that page can start on a canceled card and stay on an error. So in
 the extension `openSetup` in `card-update.js` starts at Amex's front page, chooses

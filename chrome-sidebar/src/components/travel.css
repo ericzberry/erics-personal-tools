@@ -253,6 +253,15 @@
 .travel-wallet :is(.travel-list,.record-group,.reward-group,.settings-group)>:last-child:not(.record-group)>:last-child>:last-child>:is(:last-child,.record-row:last-of-type):not(button,input,select,textarea){border-bottom:0}
 .travel-wallet .record-row-toggle{position:relative;width:100%;min-width:0;min-height:32px;border:0;border-radius:0;background:transparent;text-align:left;padding:5px 18px 5px 0;display:grid;gap:1px;line-height:1.3}
 .travel-wallet a.record-row-toggle{color:inherit;font-weight:500;text-decoration:none}
+/* A row whose press goes somewhere: the words are one target, the arrow that
+   opens it in place is another. */
+.travel-wallet .record-row-split{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:stretch}
+.travel-wallet .record-row-press{min-width:0;min-height:32px;border:0;border-radius:0;background:transparent;color:inherit;text-align:left;text-decoration:none;padding:5px 8px 5px 0;display:grid;gap:1px;line-height:1.3;font-weight:500}
+.travel-wallet .record-row-press strong{font-size:13px;font-weight:500}
+.travel-wallet .record-row-press .footnote{font-size:11px}
+.travel-wallet .record-row-split:has([aria-expanded=true]){margin-inline:-8px;width:calc(100% + 16px);box-sizing:border-box;padding-left:8px;background:var(--wallet-open);border-bottom:1px solid var(--wallet-line);border-radius:7px 7px 0 0}
+.travel-wallet .record-row-split .record-row-toggle[aria-expanded=true]{margin:0;width:100%;padding:0;border-bottom:0;border-radius:0}
+.travel-wallet .record-row[data-record]:focus{outline:2px solid var(--forest);outline-offset:2px}
 .travel-wallet .record-row-toggle strong{font-size:13px;font-weight:500}
 .travel-wallet .record-row-toggle .footnote{font-size:11px}
 .travel-wallet .record-row-toggle::after{content:'';position:absolute;right:4px;top:50%;width:5px;height:5px;border-right:1.5px solid var(--wallet-control-line);border-bottom:1.5px solid var(--wallet-control-line);transform:translateY(-50%) rotate(-45deg);transition:transform .15s ease}

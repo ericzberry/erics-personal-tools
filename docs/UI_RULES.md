@@ -87,7 +87,7 @@ here.
 | **UI-70** | History is a view with a name, not a switch inside a section. Everything a tool can draw over time is on one tab that says so, every graph already drawn. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/finance-ledger.test.js`, `finance-overview.test.js` |
 | **UI-71** | A row that asks for something says what and from where, and opens to the rest. Never a bare name, and a date is said once. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/attention-tools.test.js` |
 | **UI-72** | One name, one thing. A section inside a tool never takes the name of another tool. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/ui-rules.test.js` |
-| **UI-72** | A row that asks for something to be set up goes to where it is set up, on the right account, in one press. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/attention-tools.test.js`, `card-update.test.js` |
+| **UI-73** | A row that asks for something goes to where it is done, on the right account or record, in one press; its arrow opens the rest. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/attention-tools.test.js`, `card-update.test.js` |
 
 ## Ratcheting
 
@@ -947,14 +947,16 @@ a tool's front page. The title now says what to do, the line under it says whose
 it is and when, and the whole row opens in place to how it is used, with the way
 to its website and its record. A list that raises things to act on does the same.
 
-**UI-72 — “Set up …” goes to where it is set up.** *Enforced.* “When I click on
-the hilton thing, it should take me to the page where I can set it up.” The row
-opened in place and its website link led to the issuer's front page, on a canceled
-card. A setup row is the exception to UI-71: pressing it lands on that benefit's
-own enrollment, with the card it belongs to selected. What is submitted there is his.
-
 **UI-72 — one name, one thing.** *Enforced.* “I don't know what the difference
 between needs attention and reminders is... do we need both?” Reminders headed
 its own first section Needs attention, the name of the roundup on Today, so one
 name stood for two lists. The section is now Due soon. A heading inside a tool
 says what is in that tool, and a tool's name belongs to that tool alone.
+
+**UI-73 — a row goes to where it is done.** *Enforced.* “When I click on the
+hilton thing, it should take me to the page where I can set it up,” then, with
+only the setup rows doing so, “do that for everything not just hilton.” Pressing
+any Needs attention row lands where it is dealt with: the benefit's own panel on
+its card, the account page a figure comes from, or the one record it is about,
+never the front of a tool. What UI-71 asks a row to explain is behind the arrow
+at its end. What is submitted once there is his.

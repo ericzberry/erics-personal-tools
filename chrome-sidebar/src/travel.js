@@ -30,14 +30,14 @@ export function mountTravel(root,{credentials,request,offline,connectionRoot,onC
     const term=$('search').value.trim().toLowerCase();
     const inScope=r=>scope==='all'||(scope==='memberships'?isMembership(r):!isMembership(r));
     const matches=records.filter(inScope).filter(r=>`${r.name} ${r.category} ${r.traveler}`.toLowerCase().includes(term));
-    const row=record=>TravelRecord(record,{
+    const row=record=>{const entry=TravelRecord(record,{
       showNumber:showNumbers,
       onEdit:()=>{if(busy)return;if(mode==='browse'){run(async()=>{await onOpenEditor(record.id);status('Editor opened in a new tab.','success');});return;}if(dirty){status('Save or cancel your edits first.','alert');return;}edit(record);$('editor').open=true;$('name').focus();},
       onShow:async()=>{let value;await run(async()=>{value=(await request(token,`/v1/travel/${record.id}`)).record.number;status('');});return value;},
       onCopy:()=>copy(record,'number'),onCopyNotes:()=>copy(record,'notes'),
       onResolve:choice=>run(async()=>{if(dirty)throw Error('Save or cancel your edits first.');const result=await offline.resolve(token,record.id,choice);records=result.records;edit();render();onChanged();status(result.syncMessage,'alert');}),
       onDelete:()=>run(async()=>{if(dirty)throw Error('Save or cancel your edits before deleting.');const result=await request(token,`/v1/travel/${record.id}`,{method:'DELETE',value:{revision:record.revision}});records=result.records||records.filter(r=>r.id!==record.id);if(selected?.id===record.id)edit();render();onChanged();status(result.syncMessage||'Record deleted from all devices.',result.syncMessage?'alert':'success');})
-    });
+    });entry.dataset.record=record.id;return entry;};
     $('list').replaceChildren(...(matches.length
       ? groupTravelRecords(matches).map(group=>TravelGroup(group.category,group.records.map(row)))
       : [Note(!token?'Connect in Settings to load your travel wallet.':records.length?'No matching records.':mode==='browse'?'No travel records yet. Choose Add record to get started.':'No travel records yet. Add your first one below.')]));

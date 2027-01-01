@@ -611,12 +611,23 @@ export function ExpandableRecord({title,subtitle,preview,children,onToggle,open=
   return Section([toggle,...(preview?[preview]:[]),content],{className:'record-row'});
 }
 
-// The same row where pressing it goes somewhere instead of opening in place.
-export function PressRecord({title,subtitle,href='',onPress}){
-  const press=href?Link('',href,{className:'record-row-toggle'}):Button('',{className:'record-row-toggle'});
+// The same row where pressing it goes somewhere. What it is stays one press
+// away behind the arrow at its end, which opens in place as every row does.
+export function PressRecord({title,subtitle,href='',onPress,children=[],onToggle,open=false}){
+  // With nothing more to say, the whole line is the one press.
+  const className=children.length?'record-row-press':'record-row-toggle';
+  const press=href?Link('',href,{className}):Button('',{className});
   press.append(Strong(title),...(subtitle?[Note(subtitle)]:[]));
   if(onPress)press.addEventListener('click',onPress);
-  return Section([press],{className:'record-row'});
+  if(!children.length)return Section([press],{className:'record-row'});
+  const content=Stack(children,{className:'record-row-content',hidden:!open});
+  const more=Button('',{className:'record-row-toggle','aria-expanded':String(open),'aria-label':`About ${title}`});
+  more.addEventListener('click',()=>{
+    content.hidden=!content.hidden;
+    more.setAttribute('aria-expanded',String(!content.hidden));
+    onToggle?.(!content.hidden);
+  });
+  return Section([Stack([press,more],{className:'record-row-split'}),content],{className:'record-row'});
 }
 
 // What a saved record's own actions look like when the record is one line: the

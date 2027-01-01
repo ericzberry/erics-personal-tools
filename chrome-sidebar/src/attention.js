@@ -1,7 +1,8 @@
 import {AttentionView,AttentionRow} from './components/attention.js';
-import {Button,Note,PressRecord,setStatus} from './components/ui.js';
+import {Button,Note,setStatus} from './components/ui.js';
 import {attentionItems,ATTENTION_SOURCES} from './attention-data.js';
 import {attentionDetail} from './attention-detail.js';
+import {attentionPlace} from './attention-place.js';
 import {localDate} from './reminder-data.js';
 import {mountVaultGate} from './vault-gate.js';
 export function mountAttention(root,{credentials,stores,context={},onOpen=()=>{},onSettings=()=>{},setUp=null,vault,automatic=true}={}){
@@ -12,7 +13,7 @@ export function mountAttention(root,{credentials,stores,context={},onOpen=()=>{}
   let generation=0,busy=false,unreachable=false;
   // Rows stay open when the list is read again under them.
   const opened=new Set();
-  // Setting a benefit up happens in a tab beside this list, so what it has to
+  // A benefit is opened in a tab beside this list, so what it has to
   // say outlasts the list being read again when the owner comes back.
   let notice=null,running=null;
   const say=(text='',tone='')=>{notice=text?{text,tone}:null;setStatus($('status'),text,tone);};
@@ -46,15 +47,14 @@ export function mountAttention(root,{credentials,stores,context={},onOpen=()=>{}
       $('coverage').replaceChildren(...coverage.map(text=>Note(text)));
       $('records').replaceChildren(...(items.length?items.map(item=>{
         const subtitle=[item.reason,item.when,item.pending?'Waiting to sync':''].filter(Boolean).join(' · '),detail=attentionDetail(item,data,{today:localDate()});
-        // Something to set up is done on the issuer's page, so pressing it goes
-        // there; there is nothing to read first (UI-72).
-        if(item.setup){
-          const driven=setUp&&item.setup.issuer,href=driven?'':item.setup.issuer?item.setup.url:detail.url||item.setup.url;
-          if(driven||href)return PressRecord({title:item.title,subtitle,href,...(driven?{onPress:()=>goSetUp(item.setup)}:{})});
-        }
-        const open=Button(`Show in ${item.tool==='rewards'?'Rewards':ATTENTION_SOURCES[item.tool]}`,{variant:'secondary',size:'compact'});
-        open.addEventListener('click',()=>onOpen(item.tool,item.recordId,item.destination,item.view));
-        return AttentionRow({title:item.title,subtitle,detail,open,
+        // Pressing a row goes to where it is dealt with (UI-73). The record is
+        // that place whenever nothing outside is, and is otherwise one more way on.
+        const place=attentionPlace(item,data,{today:localDate(),url:detail.url,tabs:!!setUp}),away=!!(place.benefit||place.url);
+        const show=()=>onOpen(item.tool,item.recordId,item.destination,item.view);
+        const open=away?Button(`Show in ${item.tool==='rewards'?'Rewards':ATTENTION_SOURCES[item.tool]}`,{variant:'secondary',size:'compact'}):null;
+        open?.addEventListener('click',show);
+        return AttentionRow({title:item.title,subtitle,detail,open,href:place.url||'',
+          onPress:place.benefit?()=>goSetUp(place.benefit):away?null:show,
           expanded:opened.has(item.id),onToggle:shown=>shown?opened.add(item.id):opened.delete(item.id)});
       }):[Note(failures?'No attention items in the sources that could be checked. Other sources are unavailable.':'Nothing needs attention in the saved records checked.')]));
       // Items waiting and sources that could not be checked are both things to

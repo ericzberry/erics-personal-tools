@@ -53,3 +53,24 @@ export function focusInfoRecord(root,row){
   if(field){field.value=row.create?'':row.query||'';field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();}
   if(row.create){const editor=root?.querySelector('details[id$="-editor"]');if(editor){editor.open=true;editor.querySelector('input')?.focus();}}
 }
+// Bring one saved record into view in the tool that keeps it. The tool may still
+// be reading its records, and reading them again replaces its rows, so the row
+// is waited for and held until the list settles or the owner moves on.
+export async function revealRecord(root,id,{wait=10000,hold=2000,sleep=ms=>new Promise(done=>setTimeout(done,ms))}={}){
+  const field=root?.querySelector('input[type="search"]');
+  if(field?.value){field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));}
+  const find=()=>[...root.querySelectorAll('[data-record]')].find(node=>node.dataset.record===id);
+  let row=null;
+  for(let spent=0,held=0;root&&spent<wait&&held<hold;spent+=100){
+    const now=find();
+    if(now&&now!==row){
+      if(row&&document.activeElement&&document.activeElement!==document.body)return true;
+      row=now;
+      for(let node=row.parentElement;node&&node!==root;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
+      row.setAttribute('tabindex','-1');row.scrollIntoView?.({block:'center'});row.focus({preventScroll:true});
+    }
+    if(row)held+=100;
+    await sleep(100);
+  }
+  return !!row;
+}

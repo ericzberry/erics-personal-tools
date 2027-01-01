@@ -5,6 +5,8 @@ import {mountSubscriptions} from '../src/subscriptions.js';
 import {mountAttention} from '../src/attention.js';
 import {attentionItems} from '../src/attention-data.js';
 import {attentionDetail} from '../src/attention-detail.js';
+import {attentionPlace} from '../src/attention-place.js';
+import {revealRecord} from '../src/info.js';
 import {rewardOpportunities,resolutionFor} from '../src/reward-opportunities.js';
 import {normalizeSubscription} from '../src/subscription-data.js';
 const settle=async fn=>{for(let i=0;i<500;i++){await new Promise(r=>setTimeout(r,1));if(fn())return;}throw Error('Did not settle');};
@@ -67,8 +69,8 @@ test('attention offers Connection settings only when nothing could be reached',a
 test('attention routes expiring documents to Travel and membership conflicts to Info',async()=>{
   const {root}=setup();const opened=[];
   mountAttention(root,{vault,credentials,onOpen:(...args)=>opened.push(args),stores:{travel:{request:async()=>({records:[{id:'passport',name:'Test passport',category:'Passport',expires:'2020-01-01'},{id:'airline',name:'Test airline',category:'Airline',conflict:{}}]})}}});
-  await settle(()=>root.querySelectorAll('#attention-records button').length===4);
-  for(const button of root.querySelectorAll('#attention-records .record-row-content button'))button.click();
+  await settle(()=>root.querySelectorAll('#attention-records .record-row').length===2);
+  for(const row of root.querySelectorAll('#attention-records .record-row'))row.querySelector('button').click();
   assert.deepEqual(opened.map(args=>args.slice(0,3)),[['travel','passport','documents'],['travel','airline','travel']]);
 });
 
@@ -77,7 +79,7 @@ const rewards=[{id:CARD,kind:'card',name:'Synthetic Reserve Card',source:'Synthe
   {id:'club',kind:'benefit',name:'Synthetic Sky Club Visits',source:'Synthetic Bank',value:'15 visits a year',state:'available',card:CARD,due:'2027-01-31',notes:'Same-day flight needed'}];
 const perks=[{id:CARD,subject:'Synthetic Reserve Card',kind:'card',checkedAt:'2026-12-30T00:00:00Z',attemptedAt:'2026-12-30T00:00:00Z',
   perks:[{name:'Synthetic Sky Club access',sentence:'You can get into Synthetic Sky Clubs if you’re flying Synthetic Airlines that day',kind:'lounge',url:'https://issuer.example/club'}]}];
-test('a benefit row names its card, and opens to what it is and how to use it',()=>{
+test('a benefit row names its card, and its arrow opens to what it is and how to use it',()=>{
   const data={rewards,perks},[item]=attentionItems(data,{today:'2027-01-01'});
   assert.equal(item.title,'Use Synthetic Sky Club Visits within 30 days');
   assert.equal([item.reason,item.when].filter(Boolean).join(' · '),'Synthetic Reserve Card •••• 1111 · ends Jan 31','the date is said once');
@@ -119,8 +121,8 @@ test('a benefit to set up goes to where it is set up, and says how that went',as
   let {root}=setup();const asked=[];let finish;
   const stores=records=>({rewards:{request:async()=>({records})}});
   const tool=mountAttention(root,{vault,credentials,stores:stores(unset),setUp:(target,{onProgress})=>{asked.push(target);onProgress('Opening Example…');return new Promise(done=>{finish=done;});}});
-  await settle(()=>root.querySelector('.record-row-toggle'));await settle(()=>!root.textContent.includes('Checking'));
-  const row=root.querySelector('.record-row-toggle');
+  await settle(()=>root.querySelector('.record-row-press'));await settle(()=>!root.textContent.includes('Checking'));
+  const row=root.querySelector('.record-row-press');
   assert.equal(row.hasAttribute('aria-expanded'),false);row.click();
   assert.deepEqual([asked[0].issuer,asked[0].digits,asked[0].name],['amex','1111','Example Honors Gold Status']);
   assert.match(root.querySelector('#attention-status').textContent,/Opening Example/);
@@ -129,10 +131,53 @@ test('a benefit to set up goes to where it is set up, and says how that went',as
   // A phone cannot work a tab, so there it is a link to the issuer's page.
   ({root}=setup());mountAttention(root,{vault,credentials,stores:stores(unset)});
   await settle(()=>root.querySelector('.record-row-toggle'));
-  assert.equal(root.querySelector('a.record-row-toggle').getAttribute('href'),'https://global.americanexpress.com/card-benefits/view-all');
+  assert.equal(root.querySelector('a.record-row-press').getAttribute('href'),'https://global.americanexpress.com/card-benefits/view-all');
   // Any other issuer's benefit opens its own page, with or without a host that can.
   const other=[rewards[0],{...unset[1],source:'Synthetic Bank',url:'https://issuer.example/enroll'}];
   ({root}=setup());mountAttention(root,{vault,credentials,stores:stores(other),setUp:async()=>{throw Error('not used');}});
   await settle(()=>root.querySelector('.record-row-toggle'));
-  assert.equal(root.querySelector('a.record-row-toggle').getAttribute('href'),'https://issuer.example/enroll');
+  assert.equal(root.querySelector('a.record-row-press').getAttribute('href'),'https://issuer.example/enroll');
+});
+
+test('every row goes to where it is dealt with',()=>{
+  const today='2027-01-01',place=(tool,record,more={},options={tabs:true})=>{
+    const data={[tool]:[record,...(more.beside||[])]},item=attentionItems(data,{today}).find(row=>row.recordId===record.id);
+    assert.ok(item,`${tool} row`);return attentionPlace(item,data,{today,...options});
+  };
+  // A credit to use opens the same way a benefit to set up does, on its card.
+  const visits={...rewards[1],source:'American Express'},card={...rewards[0],source:'American Express'};
+  assert.deepEqual([place('rewards',visits,{beside:[card]}).benefit.issuer,place('rewards',visits,{beside:[card]}).benefit.digits],['amex','1111']);
+  assert.match(place('rewards',visits,{beside:[card]},{tabs:false}).url,/americanexpress\.com\/card-benefits/);
+  assert.equal(place('rewards',{...rewards[1],url:'https://issuer.example/club'},{beside:[rewards[0]]}).url,'https://issuer.example/club');
+  // Net worth goes to the firm holding most of it, where this host can read it.
+  const person={id:'p1',row:'portfolio',number:1,name:'Synthetic Person',kind:1,currency:'USD'};
+  const mark=(firm,amount)=>({id:`1-3-${firm}`,row:'mark',portfolio:1,class:3,asOf:'2026-09-21',amount,firm});
+  const firms=[mark(1,5),mark(2,900)];
+  const site=place('finance',person,{beside:firms}).url;
+  assert.match(site,/^https:\/\//);assert.notEqual(site,place('finance',person,{beside:[mark(1,900),mark(2,5)]}).url);
+  assert.equal(place('finance',person,{beside:firms},{tabs:false}).url,'');
+  assert.equal(place('finance',person,{beside:[{...mark(0,5),firm:undefined}]}).url,'','no firm known: Net worth itself');
+  // A renewal goes to who charges for it; a question about a charge is the record's.
+  const plan={...normalizeSubscription({name:'Synthetic Stream',currency:'USD',cycle:'monthly',state:'Active',renewal:'2027-01-05',url:'https://stream.example/account'}),id:'s'};
+  assert.equal(place('subscriptions',plan).url,'https://stream.example/account');
+  assert.ok(!place('subscriptions',{...plan,state:'Review'}).url);assert.ok(!place('subscriptions',{...plan,conflict:{}}).url);
+  assert.deepEqual(place('reminders',{id:'r',kind:'Birthday',title:'Birthday',date:'2000-01-03',every:12,notice:14}),{});
+});
+test('a row whose place is its record opens there, with nothing else to press',async()=>{
+  const {root}=setup();const opened=[];
+  const soon=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+  mountAttention(root,{vault,credentials,setUp:async()=>{throw Error('not used');},onOpen:(...args)=>opened.push(args),stores:{reminders:{request:async()=>({records:[{id:'r',kind:'Birthday',title:'Synthetic birthday',date:`2000${soon.slice(4)}`,every:12,notice:14}]})}}});
+  await settle(()=>root.querySelector('#attention-records button'));
+  assert.equal(root.querySelectorAll('#attention-records button').length,1);root.querySelector('#attention-records button').click();
+  assert.deepEqual(opened[0].slice(0,2),['reminders','r']);
+});
+test('opening on a record waits for it, clears a search hiding it and survives the list being read again',async()=>{
+  const {root,document}=setup();
+  root.innerHTML='<input type="search" value="old"><details><div id="list"></div></details>';
+  const draw=()=>{root.querySelector('#list').innerHTML='<p data-record="a"></p><p data-record="b"></p>';};
+  const focused=[];document.defaultView.HTMLElement.prototype.focus=function(){focused.push(this.dataset.record);};
+  globalThis.Event=document.defaultView.Event;let ticks=0;
+  const found=await revealRecord(root,'b',{wait:3000,hold:500,sleep:async()=>{ticks++;if(ticks===3||ticks===5)draw();}});
+  assert.equal(found,true);assert.deepEqual(focused,['b','b']);assert.equal(root.querySelector('input').value,'');assert.equal(root.querySelector('details').open,true);
+  assert.equal(await revealRecord(root,'gone',{wait:300,sleep:async()=>{}}),false);
 });

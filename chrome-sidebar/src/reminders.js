@@ -77,6 +77,7 @@ export function mountReminders(root,{credentials,offline,remote=cloudRequest,
       record.pending?(record.conflict?'Conflict':record.deleting?'Pending deletion':'Waiting to sync'):''
     ].filter(Boolean).join(' · ');
     const entry=RecordRow({title:record.title,detail,actions,extra:[...decide,confirmation]});
+    entry.dataset.record=record.id;
     if(record.days!==null&&record.days<0)entry.classList.add('record-row--overdue');
     return entry;
   }

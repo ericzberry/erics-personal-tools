@@ -4416,3 +4416,14 @@ The first section of Reminders was headed Needs attention, the name of the
 roundup on Today. It is now **Due soon**, and no section inside a tool may take
 another tool's name (UI-72). No record or rule about what is due changed.
 Checked in `tests/ui-rules.test.js`. Archive: `release/erics-sidebar-0.6.319.zip`.
+
+## Needs attention goes to where each thing is done (0.6.320 / mobile 0.1.263)
+
+Pressing any row goes to where it is dealt with (UI-73): a credit to use opens at
+its issuer on the right card, as a benefit to set up already did; a stale portfolio
+opens the account page of the firm holding most of it, or the tab figures are added
+on; a renewal opens the provider's page; everything else opens its own record, in
+view, rather than the top of a tool. The arrow still opens a row in place. Benefit
+names with "Visits" or a plus sign are now found on Amex's page. Checked in
+`tests/attention-tools.test.js` and `tests/card-update.test.js`. Archive:
+`release/erics-sidebar-0.6.320.zip`.

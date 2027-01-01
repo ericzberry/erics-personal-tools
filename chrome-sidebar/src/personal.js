@@ -91,7 +91,8 @@ export function mountPersonal(root,{credentials,offline,onSettings=()=>{},onChan
         ?[ActionGroup(['local','cloud'].map(choice=>action(choice==='local'?'Keep my change':'Use cloud version',()=>resolve(record.id,choice))),{compact:true})]
         :[];
       const detail=[record.person,record.hint,record.expires?`Expires ${record.expires}`:'',record.pending?(record.conflict?'Conflict':record.deleting?'Pending deletion':'Waiting to sync'):''].filter(Boolean).join(' · ');
-      return RecordRow({title:record.label,detail,actions,extra:[shown?MaskedValue(shown):null,...decide,confirmation]});
+      const entry=RecordRow({title:record.label,detail,actions,extra:[shown?MaskedValue(shown):null,...decide,confirmation]});
+      entry.dataset.record=record.id;return entry;
     };
     $('list').replaceChildren(...(visible.length
       ?groupPersonalRecords(visible).map(group=>PersonalGroup(group.category,group.records.map(row)))

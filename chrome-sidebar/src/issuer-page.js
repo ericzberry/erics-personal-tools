@@ -105,8 +105,8 @@ export function issuerPage({issuer, op, digits = '', name = '', key = ''}) {
   // presses nothing inside them. A benefit filed here under another title is
   // still named on its tile: Priority Pass is part of the lounge collection.
   if (op === 'benefit') {
-    const plain = value => ` ${clean(String(value).toLowerCase().replace(/[^a-z0-9]+/g, ' '))} `;
-    const kinds = /^(a|an|and|the|of|for|with|your|at|in|on|to|annual|monthly|quarterly|access|benefits?|complimentary|credits?|enrollment|memberships?|statement|status|\d+)$/;
+    const plain = value => ` ${clean(String(value).toLowerCase().replace(/\+/g, ' plus ').replace(/[^a-z0-9]+/g, ' '))} `;
+    const kinds = /^(a|an|and|the|of|for|with|your|at|in|on|to|annual|monthly|quarterly|access|benefits?|complimentary|credits?|enrollment|memberships?|statement|status|visits?|\d+)$/;
     const named = plain(name).trim().split(' ').filter(word => !kinds.test(word));
     if (!named.length) return {ok: false};
     const tiles = nodes.filter(node => node.tagName === 'BUTTON' && /^learn more about /i.test(node.getAttribute('aria-label') || ''))

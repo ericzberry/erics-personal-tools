@@ -14,13 +14,23 @@ with dates sort before undated reviews.
 
 A row says what to do and where it comes from: a benefit names its card, and a
 stale portfolio reads "Update net worth for …" rather than a bare name. Pressing
-a row opens it in place (`attention-detail.js`): for a benefit, what it gives and
-how to use it in the words of the looked-up perk (`/v1/perks`), or the wallet's
-own where nothing was looked up, then what is included, what is left, its notes
-and its website; for a portfolio, each figure's date, oldest first; for a
-subscription, its last charge. A benefit still to be set up is the exception: pressing
-it goes straight to where that is done (see [setting up a benefit](REWARDS.md#setting-up-a-benefit)). **Show in …** goes to the owning tool, and for a
-benefit to that record in the wallet. The perks and the wallet's answers (`/v1/wallet`)
+a row goes to where it is dealt with (`attention-place.js`, UI-73):
+
+- a benefit to set up or a credit to use opens at its issuer, on the right card
+  (see [opening a benefit](REWARDS.md#setting-up-a-benefit));
+- a stale portfolio opens the account page of the firm holding most of it, where
+  the sidebar can read it; with no firm known, or on the phone, it opens Net worth
+  on the tab figures are added on;
+- a renewal opens the provider's account page when one is saved;
+- everything else — a reminder, a document, a possible or odd charge, two versions
+  of one record — opens its tool with that record in view (`revealRecord` in `info.js`).
+
+The arrow at the end of a row opens it in place (`attention-detail.js`): for a
+benefit, what it gives and how to use it in the words of the looked-up perk
+(`/v1/perks`), or the wallet's own where nothing was looked up, then what is
+included, what is left and its notes; for a portfolio, each figure's date, oldest
+first; for a subscription, its last charge; and **Show in …** where the row itself
+goes elsewhere. The perks and the wallet's answers (`/v1/wallet`)
 are context, not sources: a row answered *Not useful* in Rewards is gone here too,
 and failing to read either hides nothing and reports no missing source.
 
