@@ -4451,3 +4451,15 @@ with what each person has used and has left. See [docs/PLANNING.md](../docs/PLAN
 Needs `planning-schema.sql` applied before the Worker is deployed.
 Checked in `tests/planning-data.test.js`, `tests/planning-tool.test.js` and
 `tools-api/tests/planning.test.js`. Archive: `release/erics-sidebar-0.6.322.zip`.
+
+## Taxes: history (0.6.323 / mobile 0.1.266)
+
+Taxes has a second tab, History, behind the passkey. It reads the amounts off
+the documents already filed in Drive, when asked, and shows them by year, asset,
+type or taxpayer with the years charted; every total opens to the documents it
+rests on. An estimate gives way to its final form, a second copy counts once,
+and what the reading was unsure of waits under Check. See
+[docs/TAXES.md](../docs/TAXES.md#history).
+Needs `tax-figures-schema.sql` applied before the Worker is deployed.
+Checked in `tests/tax-history.test.js` and `tools-api/tests/tax-figures.test.js`.
+Archive: `release/erics-sidebar-0.6.323.zip`.

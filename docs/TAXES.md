@@ -27,8 +27,9 @@ Disconnecting Drive is therefore not offered from the tool once it is connected.
 **The reading is asked what it takes to name and place the document, and
 nothing else.** `tax-intake` returns the form type, the issuer, the tax year
 printed on it, which of the five taxpayers it belongs to, and — for a return or
-an instalment — which government and which quarter. It is not asked what the
-document says or what anything totals. Every answer arrives in an editable
+an instalment — which government and which quarter. It is not asked what
+anything totals: that is [History](#history)'s reading, asked separately and
+only of what is already filed. Every answer arrives in an editable
 field, and a document it cannot read still files — you name it yourself.
 
 **Whose it is, and what that decides.** Five taxpayers file here: Eric & Ariana
@@ -146,9 +147,48 @@ hands over Chrome's `DownloadURL`, a type, a name and a URL — so
 attachment URL resolves only for the signed-in reader. A real file dropped from
 the desktop still takes the direct path and never touches the network.
 
-Documents up to 20 MB. Nothing is stored on the device or in D1 except the Drive
-connection itself — Drive is the record, so there is nothing here to keep
-offline.
+Documents up to 20 MB. Drive is the record of the documents; filing stores
+nothing on the device and nothing in D1 but the connection itself. The figures
+History reads off them are the one thing kept.
+
+## History
+
+What the filed documents say, as numbers: income, deductions, tax paid and what
+each return reported, by year, asset, type or taxpayer, and then by a second of
+those. A total opens to the lines behind it and each line to its documents.
+It sits behind the passkey, as Net worth does; **Filing** does not.
+
+**Nothing is read until it is asked for.** *Read N documents* counts the filed
+documents with no figures yet, and the ones whose file was replaced since:
+each record keeps Drive's checksum for the file it was read from. Three are read
+at a time, **Stop** keeps what is done, and three refusals in a row end the run.
+
+**What leaves the device.** The document comes back from `/v1/drive/file`, its
+text is pulled out on the device, Social Security numbers and EINs are replaced,
+and the passages that could state a figure, at most 26,000 characters, go to the
+saved AI connection. A scan with no text goes as its picture, which cannot be
+redacted. The document itself is not stored again.
+
+**What is stored.** One encrypted record per document in `tax_figures`: the
+document's Drive id and name, its year, type, asset, taxpayer, whether it is an
+estimate, final or corrected, and pairs of a line's number and an amount in
+cents. `TAX_LINES` in `tax-history-data.js` is the list of lines; a number there
+is never reused, because saved records hold it.
+
+**What is not added twice.** An estimated K-1 counts until the final arrives,
+and a corrected form replaces both. A second copy of a document counts once.
+Payments are matched only within the same named quarter, since two equal
+instalments are ordinary. A line already inside another, such as qualified
+dividends, is shown and marked *Not added*. A return's own lines are shown one
+by one and never totalled, because they restate the forms.
+
+**Check** holds what a person should look at: an amount that is not printed in
+the document as one figure, a year or taxpayer that disagrees with the folder,
+and a document nothing could be read from. The pencil corrects it and the tick
+accepts it.
+
+These are figures as the documents state them, not a tax computation: capital
+loss limits, passive losses and the like are applied on the return, not here.
 
 ## Google Drive access
 
@@ -286,9 +326,12 @@ a year of dozens of names is there when asked for rather than under every drop.
 | Mobile mounting | `mobile-app/public/app/capabilities.js` |
 | Drive access and the routes | `tools-api/src/drive.js`, `tools-api/drive-schema.sql` |
 | The reading | `tools-api/src/taxes.js` (`/v1/ai-connections/:id/tax-intake`) |
+| Figures: the lines, what counts, the grouping | `chrome-sidebar/src/tax-history-data.js` |
+| History, its DOM and its offline store | `chrome-sidebar/src/tax-history.js`, `components/tax-history.js`, `tax-history-offline.js` |
+| The figures' storage and their reading | `tools-api/src/tax-figures.js`, `tools-api/tax-figures-schema.sql` |
 | Dragging a filed document onto the page beside the panel | `chrome-sidebar/src/drag-out.js`, `chrome-sidebar/src/drag-out-relay.js` |
 | Opening a locked document | `chrome-sidebar/src/pdf-crypt.js` |
 | Writing the unlocked copy | `chrome-sidebar/src/pdf-unlock.js` |
 | Synthetic states to look at | `chrome-sidebar/tests/taxes-preview.html` |
-| What the states must hold to | `chrome-sidebar/tests/taxes-tool.test.js` |
+| What the states must hold to | `chrome-sidebar/tests/taxes-tool.test.js`, `tax-history.test.js`, `tools-api/tests/tax-figures.test.js` |
 | Locked PDFs to test against | `chrome-sidebar/tests/fixtures/locked-pdf.js` |

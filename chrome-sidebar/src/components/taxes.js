@@ -1,7 +1,7 @@
 import * as UI from './ui.js';
 import {TAX_DOCUMENT_TYPES,TAX_TAXPAYERS,TAX_CATEGORIES,TAX_JURISDICTIONS,TAX_QUARTERS,taxYears,defaultTaxYear,TAX_ROOT_FOLDER_URL,MAX_DOCUMENT_BYTES,groupFiled,sortFiled} from '../tax-data.js';
 import {ACCEPTED} from '../statement-text.js';
-const {Stack,Section,Note,Notice,Button,ActionGroup,Disclosure,FormField,FindField,Strong,Label,Text,Link,ToolTitle,GroupTitle}=UI;
+const {Stack,Section,Note,Notice,Button,ActionGroup,Disclosure,FormField,FindField,Strong,Label,Text,Link,ToolTitle,GroupTitle,Tabs}=UI;
 
 export const fileSize=bytes=>bytes>=1000000?`${(bytes/1000000).toFixed(1)} MB`:`${Math.max(1,Math.round(bytes/1000))} KB`;
 const filedOn=stamp=>{
@@ -14,9 +14,22 @@ const filedOn=stamp=>{
 // looking in, a year of it runs to dozens of lines, and it starts shut.
 const Part=(title,children,props)=>Disclosure(title,children,{titleHeading:true,className:'tax-section',...props});
 
+// Two questions, two tabs: getting a document filed, and what the filed ones
+// add up to. A host with no store for the figures has only the first.
 export function TaxesView({today=new Date()}={}){
-  return Stack([
-    ToolTitle('Taxes',{actionsId:'taxes-actions',statusId:'taxes-status'}),
+  const tabs=Tabs({id:'taxes-tabs',label:'Taxes',items:[
+    {key:'filing',label:'Filing',content:FilingView(today)},
+    {key:'history',label:'History',content:[],hidden:true}
+  ]});
+  return Stack([ToolTitle('Taxes',{actionsId:'taxes-actions',statusId:'taxes-status'}),tabs],
+    // The shared wallet surface every tool's root carries: record rows, action
+    // roles and the danger colouring all hang off it. Finance and Personal
+    // information inherit it from the lock screen they mount inside; this
+    // section has none, so it wears it itself.
+    {className:'travel-wallet tax-filing'});
+}
+function FilingView(today){
+  return [
     // Only when it is not connected: a working connection is plumbing, and the
     // tool is about the document in front of you, not the account behind it.
     Stack([Part('Google Drive',[
@@ -64,11 +77,7 @@ export function TaxesView({today=new Date()}={}){
       ],{className:'record-search'}),
       Link('Open the tax folder',TAX_ROOT_FOLDER_URL,{className:'footnote tax-folder-link'})
     ],{id:'taxes-filed-panel'})],{id:'taxes-drive-contents',hidden:true})
-    // The shared wallet surface every tool's root carries: record rows, action
-    // roles and the danger colouring all hang off it. Finance and Personal
-    // information inherit it from the lock screen they mount inside; this
-    // section has none, so it wears it itself.
-  ],{className:'travel-wallet tax-filing'});
+  ];
 }
 
 export const defaultYearFor=today=>defaultTaxYear(today);

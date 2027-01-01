@@ -30,3 +30,49 @@
    its panel keeps the fields and the two answers together. */
 .tax-password{gap:6px}
 .tax-password .form-field{margin:2px 0}
+/* What the filed documents add up to. Every amount — a year's, a line's, a
+   document's — ends on one edge (UI-27): each line keeps the same slot at its
+   right, which a heading gives to its chevron and a document to its verb. */
+/* The gate is a wallet of its own inside this one; the edge is set once. */
+.tax-filing .vault-section{padding:0}
+.tax-history,.tax-history-figures{display:grid;gap:12px;min-width:0}
+.tax-history-figures[hidden],.tax-history>[hidden]{display:none}
+.tax-history .notice:empty,.tax-history .action-group:empty{display:none}
+.tax-history .field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:8px;align-items:end}
+.tax-history .tax-years{display:grid;gap:0}
+.tax-history .amount{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;flex:none}
+.tax-history .tax-section>summary{font-size:13px;line-height:1.35}
+.travel-wallet .tax-history .tax-section>summary{gap:0}
+.travel-wallet .tax-history .tax-section>summary::after{box-sizing:content-box;margin:0 9px 0 10.5px}
+.tax-history .tax-group-name{flex:1 1 auto;min-width:0;padding-right:8px;font-weight:600;overflow-wrap:anywhere}
+.tax-history .tax-document-note{font-size:11px;line-height:1.35;color:var(--wallet-muted);overflow-wrap:anywhere}
+.tax-history .tax-group-name>strong{display:block;font-weight:inherit}
+.tax-history .tax-group-name>.tax-document-note{font-weight:400}
+.tax-history .tax-check-count{flex:none;color:var(--wallet-muted);font-variant-numeric:tabular-nums}
+/* A closed heading stands where an open one's words stand, inside the block's
+   border and padding, so opening a year moves none of its figures. */
+.travel-wallet .tax-history details.tax-section:not([open]){padding:0 9px}
+.travel-wallet .tax-history details.tax-section[open]{padding-bottom:4px}
+.travel-wallet .tax-history details.tax-section[open]>:not(summary){margin-top:0}
+/* The second grouping is lines inside that block, not more blocks. */
+.travel-wallet .tax-history details.tax-group-row,.travel-wallet .tax-history details.tax-group-row:not([open]){margin:0;padding:0;background:transparent;border:0;border-radius:0}
+.travel-wallet .tax-history details.tax-group-row+details.tax-group-row{border-top:1px solid var(--wallet-line)}
+.travel-wallet .tax-history details.tax-group-row[open]>summary{margin-inline:0;width:100%;padding:4px 0;background:transparent;border-bottom:0;border-radius:0}
+.travel-wallet .tax-history .tax-group-row>summary :is(.tax-group-name,.amount){font-weight:450}
+.travel-wallet .tax-history .tax-group-row[open]>summary :is(.tax-group-name,.amount){font-weight:600}
+.tax-document-line{display:flex;align-items:center;padding:3px 0;min-height:30px;font-size:12px}
+.tax-document-name{display:grid;gap:1px;flex:1 1 auto;min-width:0;padding:0 8px 0 10px;overflow-wrap:anywhere;line-height:1.35}
+.tax-document-name a{color:var(--wallet-ink);text-decoration:none}
+@media(hover:hover){.tax-document-name a:hover{color:var(--wallet-forest);text-decoration:underline;text-underline-offset:3px}}
+.tax-history .tax-document-line .amount{font-weight:450}
+.tax-history .tax-document-line .tax-not-counted{color:var(--wallet-muted);text-decoration:line-through}
+.travel-wallet .tax-history .tax-document-line .row-action{flex:none;width:26px;opacity:1}
+.travel-wallet .tax-history .tax-document-line .row-action:disabled{opacity:.5}
+.tax-check-row{padding:4px 0}
+.tax-check-row+.tax-check-row{border-top:1px solid var(--wallet-line)}
+.tax-check-row .tax-document-name{padding-left:0}
+.tax-check-row .action-group{flex:none;flex-wrap:nowrap;gap:0}
+.tax-figure-line{display:flex;justify-content:space-between;gap:8px;padding:2px 52px 2px 0;font-size:12px}
+.tax-reading-line{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.travel-wallet .tax-editor details.tax-section[open]>.field-grid{margin-top:8px}
+.tax-editor{display:grid;gap:10px;min-width:0;padding:10px;border:1px solid var(--wallet-line);border-radius:8px;background:var(--wallet-surface)}

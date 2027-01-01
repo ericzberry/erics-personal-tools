@@ -414,7 +414,7 @@ test('a dropped file is shown as one shared card, never as the text pulled out o
   for(const file of components.filter(name=>name!=='ui.js'))
     assert.doesNotMatch(read(`components/${file}`),/export function \w*Card\(\{label,detail,note,tone,onRemove\}\)/,
       `components/${file} draws a card of its own for a dropped file. Use AttachmentCard from ui.js. See UI-47 in docs/UI_RULES.md.`);
-  const readers=readdirSync(src).filter(name=>name.endsWith('.js')&&/import \{[^}]*\breadStatement\b[^}]*\} from '\.\/statement-text\.js'/.test(read(name)));
+  const readers=readdirSync(src).filter(name=>name.endsWith('.js')&&/import \{[^}]*\breadStatement\b[^}]*\} from '\.\/statement-text\.js'/.test(read(name))&&/\battachFileDrop\b/.test(read(name)));
   assert.ok(readers.length>=3,'Finance, Taxes and Subscriptions each open a dropped file');
   for(const file of readers){
     const code=read(file);

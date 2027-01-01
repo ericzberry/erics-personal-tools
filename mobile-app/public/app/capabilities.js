@@ -91,9 +91,9 @@ mountCapture(captureRoot,{credentials,remote:cloudRequest,stores:captureStores(s
     // directly above it on this screen.
     if(capability==='reminders')home?.refresh();
   }});
-// Taxes keeps nothing on the device: a document is read here and goes straight
-// to Drive, so it has no offline store to disconnect - only a tool to clear.
-const taxTool=mountTaxes(document.getElementById('capability-taxes'),{credentials,remote:cloudRequest,upload:mobileUpload,
+// A document is read here and goes straight to Drive; what the filed ones say
+// is the one thing Taxes keeps on the device.
+const taxTool=mountTaxes(document.getElementById('capability-taxes'),{credentials,remote:cloudRequest,upload:mobileUpload,download:mobileDownload,figures:stores.taxFigures,
   openExternal:url=>!!window.open(url,'_blank','noopener'),onSettings:openSettings});
 const aiLibrary=mountLibrary(document.getElementById('capability-ai'),{kind:'ai',level:2,load:async()=>{
   const token=await credentials.get();if(!token)throw Error('Connect this device above to download saved connection details.');
@@ -128,9 +128,9 @@ async function openRecord(row,area='info'){
   navigation.show(row.destination||row.tool,{area,focus:true});
   if(row.group==='screens')return;
   const tool={people:peopleTool,personal:personalTool,travel:travelTool,gifts:giftTool,sizes:sizeTool,replacements:replacementTool,rewards:rewardTool,
-    subscriptions:subscriptionTool,trips:tripTool,reminders:reminderTool,finance:financeTool,planning:planningTool}[row.tool];
+    subscriptions:subscriptionTool,trips:tripTool,reminders:reminderTool,finance:financeTool,planning:planningTool,taxes:taxTool}[row.tool];
   await tool?.refresh?.();tool?.show?.(row);if(row.tool==='rewards'){rewardTool.scope(row.scope||(row.group?'cards':'memberships'));rewardTool.view(row.view||'wallet',row.query);}
-  if(row.tool!=='rewards')focusInfoRecord(document.getElementById(`capability-${row.tool}`),row);
+  if(!['rewards','taxes'].includes(row.tool))focusInfoRecord(document.getElementById(`capability-${row.tool}`),row);
 }
 const moreRoot=document.getElementById('capability-more');moreRoot.replaceChildren(MoreView({mobile:true}));
 for(const item of CAPABILITIES.filter(c=>['restaurants','rankings'].includes(c.id)))moreRoot.querySelector(`#navigate-${item.id}`).addEventListener('click',()=>navigation.show(item.id,{focus:true}));

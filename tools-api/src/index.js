@@ -7,6 +7,7 @@ import {drive,driveCallback} from './drive.js';
 import {calendarRoutes,sweepBirthdays} from './calendar.js';
 import {voice} from './voice.js';
 import {readTaxDocument} from './taxes.js';
+import {taxFigures,readTaxFigures} from './tax-figures.js';
 import {personal} from './personal.js';
 import {personalImages} from './personal-images.js';
 import {health} from './health.js';
@@ -167,7 +168,7 @@ export default {
         await env.DB.prepare('SELECT id FROM ai_connections LIMIT 1').all();
         return json({ok: true, service: 'erics-tools-api', version: 2});
       }
-      const operation=/^\/v1\/ai-connections\/([a-f0-9-]{36})\/(models|test|generate|restaurants|restaurant-intent|card-category|card-research|card-benefits|balance-intake|finance-intake|tax-intake|capture|subscription-intake|subscription-research|purchase-research|planning-intake|planning-scan)$/.exec(path);
+      const operation=/^\/v1\/ai-connections\/([a-f0-9-]{36})\/(models|test|generate|restaurants|restaurant-intent|card-category|card-research|card-benefits|balance-intake|finance-intake|tax-intake|tax-figures|capture|subscription-intake|subscription-research|purchase-research|planning-intake|planning-scan)$/.exec(path);
       if(operation){
         const [,id,action]=operation;
         if(request.method!==(action==='models'?'GET':'POST'))return json({error:'Method not allowed.'},405);
@@ -175,7 +176,7 @@ export default {
         if(action==='models')return json(await listModels(connection));
         if(action==='planning-scan')return json(await keepScan(connection,request));
         if(action==='planning-intake')return json(await readPlanning(connection,JSON.parse(await readValue(request,MAX_PLANNING_BYTES))));
-        const input=JSON.parse(await readValue(request, ['finance-intake','tax-intake','subscription-intake'].includes(action)?MAX_AI_BYTES:MAX_BYTES));
+        const input=JSON.parse(await readValue(request, ['finance-intake','tax-intake','tax-figures','subscription-intake'].includes(action)?MAX_AI_BYTES:MAX_BYTES));
         if(action==='card-category')return json(await classifyPurchase(connection,input));
         if(action==='card-research')return json(await researchCard(connection,input));
         if(action==='purchase-research')return json(await researchPurchase(connection,input));
@@ -186,6 +187,7 @@ export default {
         if(action==='finance-intake')return json(await readFinanceUpdates(connection,input));
         if(action==='capture')return json(await readCapture(connection,input));
         if(action==='tax-intake')return json(await readTaxDocument(connection,input));
+        if(action==='tax-figures')return json(await readTaxFigures(connection,input));
         if(action==='restaurants')return json(await discoverRestaurants(connection,input));
         if(action==='restaurant-intent')return json(await readRestaurantRequest(connection,input));
         return json(await generate(connection,action==='test'?{model:input.model,messages:[{role:'user',content:'Reply with just OK.'}],maxTokens:256}:input));
@@ -210,6 +212,7 @@ export default {
       if(path==='/v1/gifts'||path.startsWith('/v1/gifts/'))return await gifts(request,env,readValue,json);
       if(path==='/v1/sizes'||path.startsWith('/v1/sizes/'))return await sizes(request,env,readValue,json);
       if(path==='/v1/people'||path.startsWith('/v1/people/'))return await people(request,env,readValue,json);
+      if(path==='/v1/tax-figures'||path.startsWith('/v1/tax-figures/'))return await taxFigures(request,env,readValue,json);
       if(path==='/v1/trips'||path.startsWith('/v1/trips/'))return await trips(request,env,readValue,json);
       if(path==='/v1/replacements'||path.startsWith('/v1/replacements/'))return await replacements(request,env,readValue,json);
       if(path==='/v1/push/test'){

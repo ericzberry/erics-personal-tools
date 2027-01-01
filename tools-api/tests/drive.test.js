@@ -397,7 +397,7 @@ test('every year is read in one pass of four listings, newest first',async()=>{
     await send(env,`/v1/drive/upload?ticket=${owned.ticket}&mode=new`,new Uint8Array([1]));
     // An older year made by hand, and a folder beside the years that is not one.
     fake.files.set('year-2023',{id:'year-2023',name:'2023',parent:ROOT,folder:true});
-    fake.files.set('old-1099',{id:'old-1099',name:'1099-DIV - Schwab.pdf',parent:'year-2023',folder:false});
+    fake.files.set('old-1099',{id:'old-1099',name:'1099-DIV - Schwab.pdf',parent:'year-2023',folder:false,md5Checksum:'abc123'});
     fake.files.set('archive-folder',{id:'archive-folder',name:'Scans to sort',parent:ROOT,folder:true});
 
     const before=fake.calls.length;
@@ -409,6 +409,7 @@ test('every year is read in one pass of four listings, newest first',async()=>{
     assert.deepEqual(y2025.files.map(file=>file.name),['K-1 - Vista.pdf']);
     assert.ok(y2025.files[0].id);
     assert.deepEqual(y2023.files.map(file=>file.name),['1099-DIV - Schwab.pdf']);
+    assert.equal(y2023.files[0].print,'abc123','a replaced document is told from the one that was read');
     assert.equal(y2026.groups[0].name,'Berry 2020 Irrevocable Family Trust');
     assert.equal(y2026.groups[0].groups[0].name,'Filings');
     assert.match(y2026.groups[0].groups[0].files[0].name,/^Return - New York - /);

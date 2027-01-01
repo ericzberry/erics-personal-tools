@@ -53,6 +53,9 @@ is marked `vision` only where image input is known to be supported; an unmarked
 model is simply never chosen for an image, which surfaces as a clear "no model
 available" rather than a provider error.
 
+`tax.figures` names `gpt-5.6-terra`, with 1,500 output tokens, no web tool and a
+$0.08 estimated request ceiling. It reads one filed tax document at a time.
+
 `planning.intake` names `gpt-5.6-terra`, with 8,000 output tokens, no web tool,
 a 330,000-character input ceiling of its own and a $0.60 estimated request
 ceiling. A scanned PDF travels as a stored file, counts as `FILE_TOKENS`, and

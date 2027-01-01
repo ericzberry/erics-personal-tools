@@ -114,3 +114,37 @@ for(const [label,options,step] of states){
     await new Promise(resolve=>setTimeout(resolve,200));
   }
 }
+
+// --- History: the store is memory, and the vault answers open.
+const {normalizeTaxFigures,taxRecordId,lineFor}=await import('../src/tax-history-data.js');
+const DOLLARS=[['2022',.7],['2023',.9],['2024',1.15],['2025',1]].flatMap(([year,scale])=>[
+  ['1099','Schwab',{ordinary_dividends:18400,qualified_dividends:15250,interest:6210.44,long_term_gain:year==='2023'?-22140:41877.12}],
+  ['k1','Averin Capital Fund I, LP',{interest:1820,long_term_gain:96500.5,business_income:-12840}],
+  ['k1','Vista Equity Partners Fund VII, LP',{ordinary_dividends:5120,long_term_gain:38200},'estimate'],
+  ['1098','Synthetic Home Lending',{mortgage_interest:31400}],
+  ['return','Federal',{federal_agi:512000,federal_total_tax:128400}]
+].map(([type,source,amounts,status])=>({year,type,source,status,amounts,scale})));
+const record=async({year,type,source,status,amounts,scale,copy=''},check='')=>{
+  const file=`synthetic-${year}-${type}-${source.replace(/[^A-Za-z]/g,'')}${copy}`;
+  return {...normalizeTaxFigures({file,name:`${status==='estimate'?'Estimated ':''}${type==='k1'?'K-1':type==='return'?'Return':type} - ${source}.pdf`,year,type,source,status,taxpayer:'berry',check,
+    figures:Object.entries(amounts).flatMap(([id,dollars])=>lineFor(id)?[[lineFor(id).code,Math.round(dollars*scale*100)]]:[])}),id:await taxRecordId(file),revision:'1'};
+};
+const all=await Promise.all(DOLLARS.map(one=>record(one)));
+all.push(await record({year:'2024',type:'k1',source:'Vista Equity Partners Fund VII, LP',copy:'final',amounts:{ordinary_dividends:5300},scale:1},'Not printed as one amount: Dividends.'));
+const states2=[['History, nothing read yet',[]],['History by year',all],['History, one year open',all,'open'],['History, editing a document',all,'edit'],['History, reading',[],'read'],['History, locked',all,'locked']];
+for(const [label,records,step] of states2){
+  const heading=document.createElement('h2');heading.textContent=`Synthetic state · ${label}`;
+  heading.style.cssText='font:600 12px/1.4 system-ui;margin:20px 0 8px;color:#666';
+  const host=document.createElement('div');host.dataset.state=step||label;root.append(heading,host);
+  const base=api({});
+  mountTaxes(host,{credentials,upload,
+    remote:async(key,path,options)=>path.endsWith('/tax-figures')?new Promise(()=>{}):base(key,path,options),
+    download:async()=>syntheticDocument(),
+    figures:{request:async()=>({records,syncMessage:''})},
+    vault:{unlocked:()=>step!=='locked',available:()=>true,touch(){},lock(){},key:async()=>{}}});
+  host.querySelector('#taxes-tabs-history-tab')?.click();
+  await new Promise(resolve=>setTimeout(resolve,150));
+  if(step==='open'){host.querySelector('.tax-group>summary').click();await new Promise(resolve=>setTimeout(resolve,50));host.querySelector('.tax-group-row>summary').click();}
+  if(step==='edit')host.querySelector('#tax-history-check .row-action').click();
+  if(step==='read')host.querySelector('#tax-history-actions button').click();
+}

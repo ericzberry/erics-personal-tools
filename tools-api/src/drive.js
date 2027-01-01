@@ -174,7 +174,10 @@ const folderContents=(env,request,fetcher,folderId)=>childrenOf(env,request,fetc
 const isFolder=file=>file.mimeType===FOLDER_TYPE;
 const parentOf=file=>file.parents?.[0]||'';
 const documentsIn=contents=>(contents.files||[]).filter(file=>!isFolder(file)).map(file=>({
-  id:file.id,name:file.name,modifiedTime:file.modifiedTime,size:Number(file.size)||0,webViewLink:file.webViewLink
+  id:file.id,name:file.name,modifiedTime:file.modifiedTime,size:Number(file.size)||0,webViewLink:file.webViewLink,
+  // What the contents are, so a document that was replaced is known to be one
+  // whose figures have not been read. A Google Doc has no checksum.
+  ...(file.md5Checksum?{print:file.md5Checksum}:{})
 }));
 const documentsUnder=(files,folderId)=>documentsIn({files:files.filter(file=>parentOf(file)===folderId)});
 const foldersUnder=(files,folderId,limit)=>files.filter(file=>isFolder(file)&&parentOf(file)===folderId).slice(0,limit);
@@ -215,7 +218,7 @@ async function childrenOfAll(env,request,fetcher,folderIds){
     for(let page=0;page<MAX_PAGES;page++){
       const result=await driveFetch(env,request,fetcher,listing({
         q:`(${slice.map(id=>`'${quote(id)}' in parents`).join(' or ')}) and trashed = false`,
-        fields:'nextPageToken,files(id,name,mimeType,webViewLink,parents)',pageSize:'1000',orderBy:'name',
+        fields:'nextPageToken,files(id,name,mimeType,webViewLink,md5Checksum,parents)',pageSize:'1000',orderBy:'name',
         ...(pageToken?{pageToken}:{})
       }));
       found.push(...(result.files||[]));

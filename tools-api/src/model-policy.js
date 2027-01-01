@@ -95,6 +95,9 @@ export const TASK_POLICIES = {
   // terms and the powers that qualify them are fifty pages apart. Read once per
   // document, so the ceiling is a dollar figure nobody meets twice.
   'planning.intake':{label:'Trust document reading',model:'gpt-5.6-terra',level:3,outputTokens:8000,characters:330000,web:false,maxCost:0.6},
+  // One filed tax document at a time, off text already narrowed to the passages
+  // that state a figure. As rule-dense as the finance reading, so the same model.
+  'tax.figures':{label:'Tax document figures',model:'gpt-5.6-terra',level:3,outputTokens:1500,web:false,maxCost:0.08},
   'capture.note':{label:'Quick note reading',level:1,outputTokens:500,web:false,maxCost:0.01},
   'email.summary':{label:'Email summary',model:'gpt-5.6-terra',level:3,outputTokens:700,web:false,maxCost:0.04},
   // A reply goes out over Eric's name in Eric's voice, so it uses the model he

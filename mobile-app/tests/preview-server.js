@@ -48,6 +48,10 @@ let finance=[
   {id:'p1',row:'portfolio',revision:'first',number:1,name:'Sample AB 21 Irrevocable Trust',kind:5,currency:'USD'},
   {id:'1-10-20261228',row:'mark',revision:'12480233.18',portfolio:1,class:10,asOf:'2026-12-28',amount:12480233.18,firm:0},
   {id:'1-12-20260630',row:'mark',revision:'8250000',portfolio:1,class:12,asOf:'2026-06-30',amount:8250000,firm:0}];
+// Two filed documents a year, one of them waiting to be checked.
+let taxFigures=['2023','2024','2025'].flatMap((year,i)=>[
+  {id:`c1111111-1111-4111-8111-11111111111${i}`,revision:'first',file:`synthetic-1099-${i}`,print:'',name:'1099 - Synthetic Brokerage.pdf',year,taxpayer:'berry',type:'1099',source:'Synthetic Brokerage',jurisdiction:'',account:'',quarter:'',status:'final',figures:[[2,621000+i*90000],[4,1840000],[5,1525000]],check:''},
+  {id:`c2111111-1111-4111-8111-11111111111${i}`,revision:'first',file:`synthetic-k1-${i}`,print:'',name:'K-1 - Synthetic Partners Fund VII, LP.pdf',year,taxpayer:'berry',type:'k1',source:'Synthetic Partners Fund VII, LP',jurisdiction:'',account:'',quarter:'',status:'final',figures:[[7,3820000],[8,-1284000]],check:i?'':'Not printed as one amount: Long-term gains.'}]);
 let planning=[
   {id:'a1111111-1111-4111-8111-111111111111',revision:'first',row:'trust',name:'Sample AB 2021 Irrevocable Family Trust',date:'2021-04-12',revocable:1,taxed:1,portfolios:[],
     docs:[{id:'1SyntheticDriveFileId',name:'Sample AB 2021 Irrevocable Family Trust - executed.pdf',kind:1,date:'2021-04-12'}],
@@ -224,7 +228,7 @@ createServer(async (req, res) => {
       if((previous?.revision??null)!==(value.revision??null)){res.statusCode=409;res.end('{}');return;}
       cards=cards.filter(c=>c.id!==id);if(req.method==='PUT'){const record={...value,id,revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};cards.push(record);res.end(JSON.stringify({record}));return;}res.end('{}');return;
     }
-    for(const [name,list,set] of [['subscriptions',()=>subscriptions,value=>{subscriptions=value;}],['finance',()=>finance,value=>{finance=value;}],['planning',()=>planning,value=>{planning=value;}],['personal',()=>personal,value=>{personal=value;}],['health',()=>health,value=>{health=value;}],['reminders',()=>reminders,value=>{reminders=value;}],['gifts',()=>gifts,value=>{gifts=value;}],['sizes',()=>sizes,value=>{sizes=value;}],['replacements',()=>replacements,value=>{replacements=value;}]]){
+    for(const [name,list,set] of [['subscriptions',()=>subscriptions,value=>{subscriptions=value;}],['finance',()=>finance,value=>{finance=value;}],['planning',()=>planning,value=>{planning=value;}],['tax-figures',()=>taxFigures,value=>{taxFigures=value;}],['personal',()=>personal,value=>{personal=value;}],['health',()=>health,value=>{health=value;}],['reminders',()=>reminders,value=>{reminders=value;}],['gifts',()=>gifts,value=>{gifts=value;}],['sizes',()=>sizes,value=>{sizes=value;}],['replacements',()=>replacements,value=>{replacements=value;}]]){
       if(url.pathname===`/v1/${name}/snapshot`){res.end(JSON.stringify({records:list()}));return;}
       if(url.pathname.startsWith(`/v1/${name}/`)){
         const recordId=url.pathname.split('/').at(-1);let text='';for await(const data of req)text+=data;const value=JSON.parse(text||'{}');

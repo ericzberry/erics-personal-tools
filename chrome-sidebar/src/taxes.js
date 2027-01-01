@@ -1,4 +1,5 @@
 import {TaxesView,Destination,ConflictPanel,PasswordPanel,FiledList,FoundList,ConnectionPanel,fileSize} from './components/taxes.js';
+import {mountTaxHistory} from './tax-history.js';
 import {AttachmentCard,Button,Link,setStatus} from './components/ui.js';
 import {attachFileDrop} from './components/file-drop.js';
 import {readStatement,trimForReading,ACCEPTED} from './statement-text.js';
@@ -17,9 +18,13 @@ const CONNECT_POLL_MS=3000,CONNECT_POLL_LIMIT=40;
 // `handOff` is the side panel's ability to give a filed document to the page
 // beside it (drag-out.js), with `download` to fetch it. A host with no page
 // beside it passes neither, and its filed rows are only links.
-export function mountTaxes(root,{credentials,remote,upload,download=null,handOff=null,openExternal=url=>globalThis.open(url,'_blank','noopener'),onSettings=()=>{}}={}){
+// `figures` is the device's store of what the filed documents say; with it the
+// tool has a History.
+export function mountTaxes(root,{credentials,remote,upload,download=null,handOff=null,figures=null,vault,openExternal=url=>globalThis.open(url,'_blank','noopener'),onSettings=()=>{}}={}){
   root.replaceChildren(TaxesView({today:new Date()}));
   const $=id=>root.querySelector(`#taxes-${id}`);
+  const tabs=$('tabs'),history=figures?mountTaxHistory($('tabs-history-panel'),{credentials,offline:figures,remote,download,vault}):null;
+  tabs.show('history',!!history);
   let busy=false,generation=0,activeToken='';
   let drive={connected:false,account:'',configured:true};
   // The dropped file, what the device pulled out of it, and — once the
@@ -404,6 +409,7 @@ export function mountTaxes(root,{credentials,remote,upload,download=null,handOff
 
   function clear(){
     generation++;polling=0;activeToken='';
+    history?.clear();
     drive={connected:false,account:'',configured:true};
     filed={year:'',files:[],groups:[]};consentUrl='';connectionId='';
     forgetIndex();$('search').value='';
@@ -413,11 +419,15 @@ export function mountTaxes(root,{credentials,remote,upload,download=null,handOff
     render();
   }
   async function refresh(){
+    history?.refresh();
     if(await refreshStatus())await connectionList();
     render();
   }
   clear();
   refresh();
   credentials.subscribe?.(()=>{clear();refresh();});
-  return {refresh,clear,stop(){generation++;polling=0;}};
+  return {refresh,clear,isDirty:()=>!!history?.isDirty(),
+    // A search result for something the documents say opens on what they say.
+    show(row={}){if(history){tabs.select('history');history.find(row.query||'');}},
+    stop(){generation++;polling=0;history?.stop();}};
 }

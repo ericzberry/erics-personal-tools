@@ -1,5 +1,6 @@
 import {mountTaxes} from './taxes.js';
 import {cloudRequest,cloudUpload,cloudDownload,CONNECTION_KEY} from './cloud-storage.js';
+import {taxHistoryOffline} from './tax-history-offline.js';
 import {dragOut} from './drag-out.js';
 const storage=globalThis.chrome?.storage?.local;
 const credentials={
@@ -15,7 +16,7 @@ const openExternal=url=>{
 };
 // Only the side panel has a page beside it to hand a filed document to.
 export function mountExtensionTaxes(root,{beside=false,...options}={}){
-  return mountTaxes(root,{remote:cloudRequest,upload:cloudUpload,download:cloudDownload,credentials,openExternal,
+  return mountTaxes(root,{remote:cloudRequest,upload:cloudUpload,download:cloudDownload,credentials,openExternal,figures:taxHistoryOffline(),
     handOff:beside?dragOut():null,...options});
 }
 const root=document.getElementById('taxes-root');

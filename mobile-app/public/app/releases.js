@@ -1,4 +1,4 @@
-export const VERSION = '0.1.265';
+export const VERSION = '0.1.266';
 const KEY = 'erics-tools-mobile-release-check';
 const HOUR = 60 * 60 * 1000;
 export function newer(candidate, current = VERSION) {

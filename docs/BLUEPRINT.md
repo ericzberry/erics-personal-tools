@@ -64,7 +64,7 @@ See [navigation](NAVIGATION.md) for destination ownership and compatibility.
 | `attention.html` | `src/attention-page.js` | Needs attention across saved records |
 | `subscriptions.html` | `src/subscriptions-page.js` | Recurring charges, renewal decisions and alternatives |
 | `unlock.html` | `src/unlock-page.js` | The small window the side panel opens to ask for the passkey, which the panel cannot raise itself |
-| `taxes.html` | `src/taxes-page.js` | Taxes: file a K-1 or 1099 into Google Drive |
+| `taxes.html` | `src/taxes-page.js` | Taxes: file a K-1 or 1099 into Google Drive; its passkey-gated History tab shows the filed documents' figures by year, asset, type and taxpayer |
 | `restaurants.html` | `src/restaurant-page.js` | Restaurants: thin host wiring for the shared search in `src/restaurants.js` |
 | `data.html` | `src/data-page.js` | Read-only player rankings reference data |
 
@@ -259,7 +259,8 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   that decides it, and the stores a host offers quick add),
   `tax-data.js` (the document types, the taxpayers a year is divided by, the
   governments an estimate is paid to, the naming and the folder path; no offline
-  wrapper: Taxes keeps nothing on the device). The `*-data.js` modules own
+  wrapper), `tax-history-data.js`/`tax-history-offline.js`/`tax-history.js` (the figures read off filed
+  documents: the lines, what counts once, the grouping, and the History tab — see [TAXES.md](TAXES.md)). The `*-data.js` modules own
   validation and are also imported by the Worker.
 - **Statement intake** — `statement-text.js` (turns a dropped file into text or
   a downscaled image, entirely on the device), `pdf-text.js` (the PDF reader:
@@ -402,11 +403,11 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   `src/restaurants.js` discovery and then `src/source-fetch.js`, which reads each
   cited source and marks claims supported only where the page says so),
   `/v1/rewards`, `/v1/rewards/programs[/…]`, `/v1/perks[/snapshot|/next]` (`src/perks.js`, table `perk_documents`: the weekly lookup of what each card gives, run by the hourly trigger), `/v1/wallet[/…]`, `/v1/cards[/…]`, `/v1/travel[/…]`, `/v1/trips[/…]`, `/v1/people[/…]`,
-  `/v1/finance[/…]`, `/v1/planning[/…]`, `/v1/personal[/…]`, `/v1/personal-images[/…]` (sealed document photos), `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
+  `/v1/finance[/…]`, `/v1/planning[/…]`, `/v1/tax-figures[/…]`, `/v1/personal[/…]`, `/v1/personal-images[/…]` (sealed document photos), `/v1/health[/…]`, `/v1/reminders[/…]`, `/v1/gifts[/…]`, `/v1/sizes[/…]`, `/v1/replacements[/…]`, `/v1/clearing[/…]` (the focus extension's settings; also opened by its own `CLEARING_TOKEN`),
   `/v1/push/…`, `/v1/drive/…`, `/v1/calendar/birthdays[/scan]`, `/v1/voice[/scan]`,
   `/v1/storage`, `/v1/backup[/files|/run|/restore]`, `/v1/weather`. `/v1/push/key` is public like the release route,
   because a device needs it before it can subscribe to anything. The AI-connection family
-  also serves `finance-intake`, `tax-intake`, `planning-intake` (a whole agreement, 1.5 MB) and `planning-scan` (a raw PDF, held by the provider for one reading), the routes allowed a request
+  also serves `finance-intake`, `tax-intake`, `tax-figures`, `planning-intake` (a whole agreement, 1.5 MB) and `planning-scan` (a raw PDF, held by the provider for one reading), the routes allowed a request
   body over 64 KB because a statement or document image travels inline;
   `/v1/rewards/programs/:id` is allowed 256 KB because a program's whole offer
   catalogue is one document.
@@ -437,7 +438,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   owner's Google Drive connection, files tax documents through it and reads
   one back from inside the tax folder (`/v1/drive/file`), reads one the owner links to from
   anywhere (`/v1/drive/document`), and
-  `src/taxes.js` is the reading that names one.
+  `src/taxes.js` is the reading that names one; `src/tax-figures.js` stores and reads what they say.
   `src/voice.js` is the other thing that Google connection is for: it reads a
   page of sent mail at a time, keeps the study's place between calls, and turns
   what Eric wrote into the profile his replies are written from.
@@ -476,7 +477,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
 - Schema: `schema.sql` (`ai_connections`, `rewards_wallet`), `travel-schema.sql`
   (`travel_records`), `trips-schema.sql` (`trip_records`, additive upgrade and expiry index), `people-schema.sql` (`people_records`, additive upgrade), `cards-schema.sql` (`card_records`), `finance-schema.sql`
   (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`,
-  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `planning-schema.sql` (`planning_records`), `personal-schema.sql` (`personal_records`, `personal_images`), `health-schema.sql` (`health_records`),
+  `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `planning-schema.sql` (`planning_records`), `tax-figures-schema.sql` (`tax_figures`), `personal-schema.sql` (`personal_records`, `personal_images`), `health-schema.sql` (`health_records`),
   `reminders-schema.sql` (`reminder_records`), `gifts-schema.sql` (`gift_records`), `sizes-schema.sql` (`size_records`),
   `replacements-schema.sql` (`replacement_records`), `clearing-schema.sql` (`clearing_records`),
   `wallet-schema.sql` (`wallet_records`),
