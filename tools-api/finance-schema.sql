@@ -65,11 +65,17 @@ CREATE TABLE IF NOT EXISTS finance_marks (
 -- The name is the only text here and is encrypted exactly like a portfolio's.
 -- `portfolio` stays a readable column because deleting a portfolio has to be
 -- able to find what it held.
+--
+-- `firm` is the institution it is held at, by the same code a figure carries,
+-- and 0 where none is known. With the portfolio and the name it makes one row
+-- the thing that is followed over time — UBS, this trust, this fund — and
+-- finance_capital and finance_years hold its dated amounts.
 CREATE TABLE IF NOT EXISTS finance_holdings (
   id INTEGER PRIMARY KEY,
   portfolio INTEGER NOT NULL REFERENCES finance_portfolios(id),
   value TEXT NOT NULL,
-  revision TEXT NOT NULL
+  revision TEXT NOT NULL,
+  firm INTEGER NOT NULL DEFAULT 0
 );
 
 -- One capital account statement: four integers, the date they were struck, and
@@ -101,6 +107,24 @@ CREATE TABLE IF NOT EXISTS finance_capital (
   unfunded INTEGER,
   import_id INTEGER,
   PRIMARY KEY (holding, as_of)
+) WITHOUT ROWID;
+
+-- What one partner paid in to an investment and was paid out of it in one
+-- calendar year, in whole cents, as its Schedule K-1 states it. Per year and
+-- not to date, because that is what the form states; the two are never added to
+-- the inception-to-date figures in finance_capital, which would count the same
+-- money twice. The form's closing capital is a tax basis rather than a value
+-- and is not kept. One row per investment and year, so reading the same form
+-- again replaces its own row.
+--
+-- Additive, as finance_flows is: applying this file again is the upgrade.
+CREATE TABLE IF NOT EXISTS finance_years (
+  holding INTEGER NOT NULL REFERENCES finance_holdings(id),
+  year INTEGER NOT NULL,
+  contributed INTEGER NOT NULL,
+  distributed INTEGER NOT NULL,
+  import_id INTEGER,
+  PRIMARY KEY (holding, year)
 ) WITHOUT ROWID;
 
 -- A property. This is the other holding that does not reduce to an asset-class

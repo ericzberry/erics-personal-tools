@@ -83,6 +83,19 @@ function ledger(dates){
     flow(2,'2026-09-02',100000),flow(5,'2027-09-25',150000),flow(4,'2027-05-01',20000));
   return records;
 }
+// A fund at UBS read on four dates, and what its K-1s say went in and came out.
+const year=entry=>({...entry,row:'year',id:`h${entry.holding}-${entry.year}`,revision:`${entry.contributed}:${entry.distributed}`});
+function years(){
+  const records=ledger(['2026-09-30','2026-12-31']).map(record=>record.id==='h1'?{...record,firm:5}:record);
+  return [...records,{...holding(6,2,'Acme Growth XV (iCapital) L.P.',1,4),firm:5},
+    ...[['2026-03-31',402000],['2026-06-30',418500],['2026-09-30',431200],['2026-12-31',455900]].map(([asOf,value])=>capital({holding:6,asOf,value,contributed:0,distributed:0,commitment:0})),
+    ...[[2022,160000,0],[2023,90000,0],[2025,40000,61250.5]].map(([when,contributed,distributed])=>year({holding:6,year:when,contributed,distributed})),
+    year({holding:1,year:2025,contributed:0,distributed:22000})];
+}
+const k1s={rows:[{holding:6,name:'Acme Growth XV (iCapital) L.P.',portfolioName:'Berry 2020 Irrevocable Family Trust',currency:'USD',year:2025,contributed:40000,distributed:61300,files:['K-1.pdf'],was:{contributed:40000,distributed:61250.5}},
+  {holding:6,name:'Acme Growth XV (iCapital) L.P.',portfolioName:'Berry 2020 Irrevocable Family Trust',currency:'USD',year:2024,contributed:0,distributed:18000,files:['K-1.pdf']},
+  {holding:1,name:'Vantage Point Partners Fund IV, L.P.',portfolioName:'Eric and Ariana Berry Estate',currency:'USD',year:2024,contributed:120000,distributed:0,files:['K-1.pdf']}],
+  notes:['No matching investment: SYNTHETIC CREDIT FUND II, LP.','Could not read: K-1 - Scan.pdf.']};
 // Today's ledger, with three things left behind it by different amounts.
 function aging(){
   return ledger(['2026-09-20']).map(record=>{
@@ -98,6 +111,7 @@ const STATES={
   stated:[...ledger(['2026-09-30','2026-12-31']),total('2023-05-08',21400000),total('2024-05-10',23100000),total('2025-01-08',22900000),total('2025-05-12',24600000),total('2026-01-01',26300000),total('2026-06-28',27200000)],
   today:ledger(['2026-09-20']),
   aging:aging(),
+  years:years(),
   year:ledger(['2026-09-30','2026-12-31','2027-03-31','2027-06-30','2027-09-20']),
   // A new account last quarter, so the quarter before it is nearly whole.
   opened:[...ledger(['2026-09-30','2026-12-31']),mark(5,12,'2026-12-31',50000,4)],
@@ -136,6 +150,6 @@ const readZestimate=async(link,address)=>{
 };
 mountFinance(document.getElementById('finance-root'),{
   vault,credentials:{get:async()=>'synthetic-preview-token-at-least-32-characters'},
-  remote:async()=>({connections:[]}),readZestimate,today:()=>TODAY,
+  remote:async()=>({connections:[]}),readZestimate,readK1s:async()=>structuredClone(k1s),today:()=>TODAY,
   offline:{request:async()=>({records:STATES[state]})}
 });

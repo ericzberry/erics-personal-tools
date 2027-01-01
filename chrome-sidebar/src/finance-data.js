@@ -385,7 +385,13 @@ export const ACCOUNT_TITLES=[
   // spelling is what folds these figures into the trusts already in the ledger
   // rather than beside them. "JT Liquidity" is the joint estate too: a second
   // heading over the same money, not a second holder.
-  {institution:'UBS',match:['ubs'],holders:[
+  //
+  // The heading sits above a group and never on the account's own row, so a
+  // reading that drops it leaves a bare number — which happened twice, on two
+  // different models. `grouped` says an account here is titled by the page row
+  // above it, whatever the reading said: see underHeadings. The accounts are
+  // not listed by number, because account numbers do not belong in Git.
+  {institution:'UBS',match:['ubs'],grouped:true,holders:[
     {owner:'Eric and Ariana Berry Estate',registration:'taxable',
       match:['jointaccounts','jtliquidity']},
     {owner:'Berry 2020 Irrevocable Family Trust',registration:'trust',
@@ -519,7 +525,12 @@ export function titledHolder(institution,said){
 export const STANDING_TITLES=[
   {owner:'Eric and Ariana Berry Estate',registration:'taxable',
     match:['ericberry','ericzberry','ericandariana','ericariana','arianacooperberry']},
-  {owner:'Celsie LLC',registration:'entity',match:['celsie']}
+  {owner:'Celsie LLC',registration:'entity',match:['celsie']},
+  // The trusts, as their own tax forms and statements write them. The ledger's
+  // names are shorter — AE 21 for AE 2021 — so neither contains the other.
+  {owner:'Berry 2020 Irrevocable Family Trust',registration:'trust',match:['berry2020irr']},
+  {owner:'Berry 2020 Descendants\u2019 Irrevocable Trust',registration:'trust',match:['berry2020des']},
+  {owner:'Berry AE 21 Irrevocable Trust',registration:'trust',match:['berryae2021','berryae21']}
 ];
 // The longest fragment that appears wins, exactly as it does for an
 // institution's own roster: a name contained in another name cannot take its
@@ -652,6 +663,8 @@ export const PORTFOLIO_ID=/^p([1-9]\d{0,3})$/;
 export const MARK_ID=/^([1-9]\d{0,3})-(\d{1,2})-(\d{8})(?:-([1-9]\d{0,1}))?$/;
 export const HOLDING_ID=/^h([1-9]\d{0,3})$/;
 export const CAPITAL_ID=/^h([1-9]\d{0,3})-(\d{8})$/;
+// What a K-1 says one partner paid in and was paid out in a year: `h3-2024`.
+export const YEAR_ID=/^h([1-9]\d{0,3})-(20\d{2})$/;
 export const PROPERTY_ID=/^r([1-9]\d{0,3})$/;
 export const VALUATION_ID=/^r([1-9]\d{0,3})-(\d{8})$/;
 // Money the owner put into an institution or took out of it, on a day. It is
@@ -672,6 +685,7 @@ export const portfolioRef=number=>`p${number}`;
 export const markRef=mark=>`${mark.portfolio}-${mark.class}-${dateNumber(mark.asOf)}${mark.firm?`-${mark.firm}`:''}`;
 export const holdingRef=number=>`h${number}`;
 export const capitalRef=entry=>`h${entry.holding}-${dateNumber(entry.asOf)}`;
+export const yearRef=entry=>`h${entry.holding}-${entry.year}`;
 export const propertyRef=number=>`r${number}`;
 export const valuationRef=entry=>`r${entry.property}-${dateNumber(entry.asOf)}`;
 export const flowRef=entry=>`f${entry.firm}-${dateNumber(entry.asOf)}`;
@@ -681,6 +695,7 @@ export const recordRef=record=>record.row==='portfolio'?portfolioRef(record.numb
   :record.row==='import'?importRef(record.number)
   :record.row==='holding'?holdingRef(record.number)
   :record.row==='capital'?capitalRef(record)
+  :record.row==='year'?yearRef(record)
   :record.row==='property'?propertyRef(record.number)
   :record.row==='valuation'?valuationRef(record)
   :record.row==='flow'?flowRef(record)
@@ -693,6 +708,8 @@ export function parseRef(ref){
   if(holding)return {row:'holding',number:Number(holding[1])};
   const capital=CAPITAL_ID.exec(ref||'');
   if(capital)return {row:'capital',holding:Number(capital[1]),asOf:dateText(capital[2])};
+  const year=YEAR_ID.exec(ref||'');
+  if(year)return {row:'year',holding:Number(year[1]),year:Number(year[2])};
   const property=PROPERTY_ID.exec(ref||'');
   if(property)return {row:'property',number:Number(property[1])};
   const valuation=VALUATION_ID.exec(ref||'');
@@ -724,7 +741,7 @@ const provenance=input=>{
 // changed it, the amount and the import it replaced when there was one, and the
 // lines of the source it was added up from. Absent rather than null, so a line
 // is as short as what happened.
-const TRAILED=['mark','capital','valuation','flow','total'];
+const TRAILED=['mark','capital','year','valuation','flow','total'];
 const trailFigure=(value,label)=>{
   const number=Number(value);
   if(!['number','string'].includes(typeof value)||value===''||!Number.isFinite(number)||Math.abs(number)>MAX_VALUE)fail(`Enter ${label}.`);
@@ -794,10 +811,13 @@ export function normalizeFinance(input,previous={}){
     const source=Number(get('follows')??0);
     if(!Number.isInteger(source)||source<0||source>MAX_HOLDINGS)fail('Choose which investment this one takes its figures from.');
     if(source===number)fail('An investment cannot take its figures from itself.');
+    // Where it is held, by the code a figure carries; 0 where nobody has said.
+    const heldAt=Number(get('firm')??0);
+    if(heldAt!==0&&!firmId(heldAt))fail('Choose which institution this investment is held at.');
     return {row:'holding',number,
       portfolio:counting(get('portfolio'),'a portfolio number',MAX_PORTFOLIOS),
       name:text(get('name'),120,'an investment name',true),vehicle:kind,class:cls,
-      stated:vehicleOf(claimed)?claimed:0,share,follows:source};
+      stated:vehicleOf(claimed)?claimed:0,share,follows:source,firm:heldAt};
   }
   // One capital account statement. Contributions and distributions are held
   // inception-to-date rather than per period, because that is what a statement
@@ -816,6 +836,16 @@ export function normalizeFinance(input,previous={}){
       // zero means the fund says there is nothing left, which is a different
       // answer and has to survive being saved.
       unfunded:optional(get('unfunded'),'what is left to call'),importId:provenance(input)};
+  }
+  // One year of an investment, as the partner's own K-1 states it: what was paid
+  // in and what was paid out in that year alone. It is the partner's figure and
+  // not the vehicle's, so unlike a capital account it is never scaled by a share.
+  if(row==='year'){
+    const year=Number(get('year'));
+    if(!Number.isInteger(year)||year<2000||year>2099)fail('Enter the tax year.');
+    return {row:'year',holding:counting(get('holding'),'an investment number',MAX_HOLDINGS),year,
+      contributed:amount(get('contributed')??0,'the amount paid in'),
+      distributed:amount(get('distributed')??0,'the amount paid out'),importId:provenance(input)};
   }
   // The property itself: which portfolio holds it, the address, and the page
   // its value is published on. No figure lives here — an address corrected
@@ -887,6 +917,18 @@ export const portfoliosOf=records=>counted(records).filter(record=>record.row===
 export const marksOf=records=>counted(records).filter(record=>record.row==='mark');
 export const holdingsOf=records=>counted(records).filter(record=>record.row==='holding').sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
 export const capitalOf=records=>counted(records).filter(record=>record.row==='capital');
+export const yearsOf=records=>counted(records).filter(record=>record.row==='year').sort((a,b)=>b.year-a.year);
+// What an investment's K-1s add up to, and which years that covers, written as
+// runs — "2021–2023, 2025" — so a missing form shows as a missing year.
+export function yearTotals(years=[]){
+  const runs=[];
+  for(const {year} of [...years].sort((a,b)=>a.year-b.year)){
+    const last=runs.at(-1);
+    if(last&&last[1]===year-1)last[1]=year;else if(!last||last[1]!==year)runs.push([year,year]);
+  }
+  const add=key=>Math.round(years.reduce((total,entry)=>total+entry[key],0)*100)/100;
+  return {span:runs.map(([from,to])=>from===to?String(from):`${from}–${to}`).join(', '),contributed:add('contributed'),distributed:add('distributed')};
+}
 export const propertiesOf=records=>counted(records).filter(record=>record.row==='property').sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
 export const valuationsOf=records=>counted(records).filter(record=>record.row==='valuation');
 export const flowsOf=records=>counted(records).filter(record=>record.row==='flow').sort((a,b)=>a.asOf.localeCompare(b.asOf)||a.firm-b.firm);
@@ -943,6 +985,7 @@ export function trailSubject(ref,records,{firmName=firmId}={}){
   const named=(row,number)=>records.find(record=>record.row===row&&record.number===number)?.name;
   if(at.row==='mark')return {what:`${named('portfolio',at.portfolio)||`Portfolio ${at.portfolio}`} · ${classLabel(at.class)}`,asOf:at.asOf};
   if(at.row==='capital')return {what:named('holding',at.holding)||`Investment ${at.holding}`,asOf:at.asOf};
+  if(at.row==='year')return {what:`${named('holding',at.holding)||`Investment ${at.holding}`} · paid out`,asOf:String(at.year)};
   if(at.row==='valuation')return {what:named('property',at.property)||`Property ${at.property}`,asOf:at.asOf};
   if(at.row==='flow')return {what:`Cash in or out · ${firmName(at.firm)||`Firm ${at.firm}`}`,asOf:at.asOf};
   if(at.row==='total')return {what:'Net worth',asOf:at.asOf};
@@ -1011,7 +1054,7 @@ export function statementSource(holdings,holding){
 }
 export function positionsOn(records,when){
   const statements=capitalOf(records);
-  const holdings=holdingsOf(records);
+  const holdings=holdingsOf(records),years=yearsOf(records);
   return holdings.map(holding=>{
     // One vehicle states one capital account, however many portfolios hold a
     // piece of it, so a follower reads the statements filed against the
@@ -1027,7 +1070,12 @@ export function positionsOn(records,when){
     const part=figure=>Math.round(figure*share/100)/100;
     const commitment=part(current?.commitment||0),contributed=part(current?.contributed||0);
     const distributed=part(current?.distributed||0),value=part(current?.value||0);
-    return {holding,current,history,share,from,follows:holding.follows||0,commitment,contributed,distributed,value,
+    return {holding,current,history,share,from,
+      // Each finished year's money in and out, newest first, from its K-1. Kept
+      // beside the to-date figures and never added to them: a statement's total
+      // already contains these years.
+      years:years.filter(entry=>entry.holding===holding.number&&(!when||`${entry.year}-12-31`<=when)),
+      follows:holding.follows||0,commitment,contributed,distributed,value,
       // What is still owed on the commitment — the statement's own figure where
       // it states one, and the subtraction everywhere else. A fund that has
       // called more than it committed is at zero rather than at a negative
@@ -1071,7 +1119,7 @@ export function positionsOn(records,when){
 export function fundHistory(positions,{portfolioName=number=>`Portfolio ${number}`}={}){
   const funds=new Map();
   for(const position of positions){
-    if(!position.history?.length)continue;
+    if(!position.history?.length&&!position.years?.length)continue;
     const source=positions.find(entry=>entry.holding.number===position.from)?.holding||position.holding;
     const key=matchKey(source.name)||`h${source.number}`;
     if(!funds.has(key))funds.set(key,{key,name:source.name,positions:[]});
@@ -1081,7 +1129,7 @@ export function fundHistory(positions,{portfolioName=number=>`Portfolio ${number
     const share=position=>position.share??WHOLE_SHARE;
     const part=(position,figure)=>Math.round((figure||0)*share(position)/100)/100;
     const holders=fund.positions.map(position=>({holding:position.holding.number,portfolio:position.holding.portfolio,
-      name:portfolioName(position.holding.portfolio),
+      name:portfolioName(position.holding.portfolio),years:position.years||[],
       // Oldest first, scaled to this entity's share of the vehicle.
       statements:[...position.history].sort((a,b)=>a.asOf.localeCompare(b.asOf)).map(entry=>({asOf:entry.asOf,
         quarter:quarterNumber(entry.asOf),value:part(position,entry.value),
@@ -1090,7 +1138,7 @@ export function fundHistory(positions,{portfolioName=number=>`Portfolio ${number
     const all=holders.flatMap(holder=>holder.statements.map(entry=>entry.quarter));
     const first=Math.min(...all),last=Math.max(...all);
     const quarters=[];
-    for(let period=first;period<=last;period=period%10===4?period+7:period+1){
+    if(all.length)for(let period=first;period<=last;period=period%10===4?period+7:period+1){
       const cells=holders.map(holder=>{
         const inside=holder.statements.filter(entry=>entry.quarter===period).at(-1);
         if(inside)return {...inside,carried:false};
@@ -1106,6 +1154,9 @@ export function fundHistory(positions,{portfolioName=number=>`Portfolio ${number
     }
     const latest=quarters.at(-1);
     return {key:fund.key,name:fund.name,holders:holders.map(({holding,portfolio,name})=>({holding,portfolio,name})),
+      // One line a year and entity, newest first.
+      years:holders.flatMap(holder=>holder.years.map(entry=>({year:entry.year,holder:holder.name,contributed:entry.contributed,distributed:entry.distributed})))
+        .sort((a,b)=>b.year-a.year||a.holder.localeCompare(b.holder)),
       quarters,value:latest?.total||0};
   }).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name));
 }
@@ -1619,9 +1670,40 @@ const CARD=/\bcredit\s?cards?\b/i;
 // The digits a page prints in place of an account number — "-4049", "…4144",
 // "ending in 8820". They count only behind a marker saying that is what they
 // are: a bare run of digits inside a name is a year, and the Berry 2020
-// Descendants’ Irrevocable Trust is not account 2020.
-const ACCOUNT_DIGITS=/(?:ending in|account(?: number| no\.?| ?#)?|[-–—#]|\bx|\*+|\.{2,}|…)\s*(\d{3,})(?!\d)/gi;
+// Descendants’ Irrevocable Trust is not account 2020. UBS's marker is the
+// branch code it prints in front: "Y1 12345".
+const ACCOUNT_DIGITS=/(?:\by\d|ending in|account(?: number| no\.?| ?#)?|[-–—#]|\bx|\*+|\.{2,}|…)\s*(\d{3,})(?!\d)/gi;
 const accountDigits=said=>[...String(said).matchAll(ACCOUNT_DIGITS)].map(found=>found[1]);
+// An account named by its number and by nothing else.
+const onlyNumber=name=>accountDigits(name).length>0&&!/[a-z0-9]/i.test(String(name).replace(ACCOUNT_DIGITS,''));
+// Whose each account is, read from the page rather than from the reading. On a
+// page that groups its accounts, a table row without an account number is the
+// heading of the rows under it. Every such row replaces the one before, known
+// or not, so an account under a title nobody has listed never takes the title
+// of the group above. Only table rows are asked: in loose lines nothing says
+// where a group ends.
+export function underHeadings(readings,source,institution){
+  if(!titledAccount(institution)?.grouped||!source)return readings;
+  const headings=new Map();
+  let heading='';
+  for(const line of String(source).split('\n')){
+    const cells=line.split('  |  ');
+    if(cells.length<2){heading='';continue;}
+    const numbers=accountDigits(line);
+    if(!numbers.length)heading=/[a-z]/i.test(cells[0])?cells[0].trim():'';
+    else if(heading)for(const number of numbers)if(!headings.has(number))headings.set(number,heading);
+  }
+  return readings.map(reading=>{
+    const numbers=[...new Set(accountDigits(reading.account||reading.label))];
+    const found=numbers.length===1?headings.get(numbers[0]):'';
+    if(!found||matchKey(reading.account).includes(matchKey(found)))return reading;
+    // A bare number gains its heading. A name the reading gave is replaced only
+    // by a title on the roster, which is the page's word against a guess.
+    if(!onlyNumber(reading.account||'')&&reading.account&&!titledHolder(institution,found))return reading;
+    const number=(reading.account||reading.label).match(ACCOUNT_DIGITS)[0];
+    return {...reading,account:`${found} ${number}`};
+  });
+}
 // A kind of account, not an account. A bank sorts what it holds into "Bank
 // accounts", "Credit cards" and "Investment accounts", and the figure printed
 // against one of those headings is every account under it added up — a joint
@@ -1837,7 +1919,8 @@ const positionRead=(reading,portfolio)=>({name:String(reading.label||'').slice(0
 // A reading with no firm produces figures at firm 0, which is honest — nothing
 // about a dropped file says where it came from — and is the same 0 a figure
 // typed into the form carries.
-export function foldReadings(readings,portfolios,{institution='',firm=0,defaultClass=null,today=new Date().toISOString().slice(0,10)}={}){
+export function foldReadings(readings,portfolios,{institution='',firm=0,defaultClass=null,source='',today=new Date().toISOString().slice(0,10)}={}){
+  readings=underHeadings(readings,source,institution);
   const CASH=classById('cash').code,LIQUID=classById('liquid').code;
   // What a figure is in, when the reading did not say. A site answers for its
   // own totals — a bank's balance is cash, a broker's is marketable securities
@@ -2009,7 +2092,7 @@ export function foldReadings(readings,portfolios,{institution='',firm=0,defaultC
   // Funds pulled out of the reading to be filed as positions instead. They
   // leave the class totals entirely: a position counts under its own class
   // wherever it is counted, so adding it here as well would count it twice.
-  const positions=[];
+  const positions=[],unplaced=[];
   const named=[...accounts.entries()].some(([key,entry])=>key!==UNNAMED&&entry.totals.length);
   for(const account of [...accounts.values()].flatMap(entry=>separate(entry,notes,dropped))){
     const inside=[...account.totals,...account.holdings];
@@ -2025,6 +2108,13 @@ export function foldReadings(readings,portfolios,{institution='',firm=0,defaultC
     // A fund he runs is not a fund he holds, whatever the page files it beside.
     const managed=managedVehicle(said);
     if(managed){dropped.push(`${managed.name}, which you manage`);continue;}
+    // A number is not a name. Where several titles share one sign-on, an account
+    // known only by its number is somebody's and nothing says whose, so it is
+    // reported rather than made into a portfolio named after it.
+    if(!holder&&holdsManyTitles(institution)&&onlyNumber(account.name)){
+      unplaced.push(account.name.trim());
+      continue;
+    }
     const portfolio=resolve(inside,said);
     const totals=balances(account.totals,dropped);
     const holdings=account.holdings,held=sum(holdings.map(reading=>reading.value));
@@ -2059,6 +2149,7 @@ export function foldReadings(readings,portfolios,{institution='',firm=0,defaultC
     if(holdings.length)notes.push(about(account.name,`the ${holdings.length} holding${holdings.length===1?'':'s'} shown ${holdings.length===1?'does':'do'} not add up to the total, so it was kept whole.`));
     for(const total of totals)add(portfolio,classify(total,said),total.asOf,total.value,[total.label]);
   }
+  if(unplaced.length)notes.push(`Not saved, because the page does not say whose ${unplaced.length===1?'it is':'they are'}: ${unplaced.join(', ')}.`);
   // What the fold declined to count, said once and kept apart from the notes:
   // it explains a reading that came back empty, and under one that found
   // figures it is a warning about nothing. A headline total, a gain, a credit

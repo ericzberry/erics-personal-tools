@@ -165,6 +165,16 @@ the empty table to a database made before it existed and touches nothing else,
 and it must be applied before a Worker that reads it is deployed, because the
 ledger's read joins it.
 
+`finance_years` holds what one partner paid in to an investment and was paid out
+of it in a calendar year, from the Schedule K-1: investment, year and two
+amounts in cents, at `/v1/finance/h<n>-<year>`. It is never added to the
+inception-to-date figures in `finance_capital`, and a form's closing capital is a
+tax basis and is not stored. `finance_holdings.firm` is the institution an
+investment is held at, as the code a figure carries. Apply `finance-schema.sql`
+for the table and then, once, `npx wrangler d1 execute erics-personal-tools
+--remote --file finance-holding-firm.sql` for the column, both before deploying
+the Worker, whose reads name them.
+
 `finance_totals` holds net worth on dates before the ledger existed, as the
 owner stated it: one row per date at `/v1/finance/t<date>`, with the total and,
 where stated, the marked total and the total including TL. It only extends the

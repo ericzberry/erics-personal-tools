@@ -34,7 +34,7 @@ const markRecord=row=>({id:`${row.portfolio}-${row.class}-${row.as_of}${row.firm
   revision:String(row.cents),portfolio:row.portfolio,class:row.class,firm:row.firm||0,
   asOf:dateText(row.as_of),amount:fromCents(row.cents),importId:traced(row)});
 
-const holdingRecord=(row,value)=>({id:`h${row.id}`,row:'holding',revision:row.revision,number:row.id,portfolio:row.portfolio,...value});
+const holdingRecord=(row,value)=>({id:`h${row.id}`,row:'holding',revision:row.revision,number:row.id,portfolio:row.portfolio,...value,firm:row.firm||0});
 const capitalRecord=row=>({id:`h${row.holding}-${row.as_of}`,row:'capital',
   // Same principle as a figure's revision: the row's own content identifies the
   // version of it, so no stored revision column is needed. A capital account is
@@ -47,6 +47,11 @@ const capitalRecord=row=>({id:`h${row.holding}-${row.as_of}`,row:'capital',
   holding:row.holding,asOf:dateText(row.as_of),value:fromCents(row.cents),
   contributed:fromCents(row.contributed),distributed:fromCents(row.distributed),commitment:fromCents(row.commitment),
   unfunded:row.unfunded===null||row.unfunded===undefined?null:fromCents(row.unfunded),importId:traced(row)});
+
+// One year's money in and out, as a K-1 states it. Its two amounts are its
+// revision.
+const yearRecord=row=>({id:`h${row.holding}-${row.year}`,row:'year',revision:`${row.contributed}:${row.distributed}`,
+  holding:row.holding,year:row.year,contributed:fromCents(row.contributed),distributed:fromCents(row.distributed),importId:traced(row)});
 
 // A property and its dated valuations, exactly like an investment and its
 // capital accounts: an address that can be corrected and sealed, and dated rows
@@ -77,11 +82,12 @@ const importRecord=(row,value)=>({id:`i${row.id}`,row:'import',revision:String(r
   kind:row.kind,firm:row.firm,print:row.print,...value});
 
 export async function financeRecords(env){
-  const [portfolios,marks,holdings,capital,properties,valuations,flows,totals,imports]=await Promise.all([
+  const [portfolios,marks,holdings,capital,years,properties,valuations,flows,totals,imports]=await Promise.all([
     env.DB.prepare('SELECT id, value, revision FROM finance_portfolios ORDER BY id').all(),
     env.DB.prepare('SELECT portfolio, class, firm, as_of, cents, import_id FROM finance_marks ORDER BY portfolio, class, firm, as_of DESC').all(),
-    env.DB.prepare('SELECT id, portfolio, value, revision FROM finance_holdings ORDER BY id').all(),
+    env.DB.prepare('SELECT id, portfolio, value, revision, firm FROM finance_holdings ORDER BY id').all(),
     env.DB.prepare('SELECT holding, as_of, cents, contributed, distributed, commitment, unfunded, import_id FROM finance_capital ORDER BY holding, as_of DESC').all(),
+    env.DB.prepare('SELECT holding, year, contributed, distributed, import_id FROM finance_years ORDER BY holding, year DESC').all(),
     env.DB.prepare('SELECT id, portfolio, value, revision FROM finance_properties ORDER BY id').all(),
     env.DB.prepare('SELECT property, as_of, cents, debt, source, import_id FROM finance_valuations ORDER BY property, as_of DESC').all(),
     env.DB.prepare('SELECT firm, as_of, cents, import_id FROM finance_flows ORDER BY firm, as_of DESC').all(),
@@ -92,7 +98,7 @@ export async function financeRecords(env){
   const invested=await Promise.all(holdings.results.map(async row=>holdingRecord(row,await decryptSettings(row.value,HOLDING_AAD(row.id),env))));
   const owned=await Promise.all(properties.results.map(async row=>propertyRecord(row,await decryptSettings(row.value,PROPERTY_AAD(row.id),env))));
   const read=await Promise.all(imports.results.map(async row=>importRecord(row,await decryptSettings(row.value,IMPORT_AAD(row.id),env))));
-  return [...named,...marks.results.map(markRecord),...invested,...capital.results.map(capitalRecord),
+  return [...named,...marks.results.map(markRecord),...invested,...capital.results.map(capitalRecord),...years.results.map(yearRecord),
     ...owned,...valuations.results.map(valuationRecord),...flows.results.map(flowRecord),...totals.results.map(totalRecord),...read];
 }
 
@@ -114,6 +120,7 @@ export async function finance(request,env,readValue,json){
   if(ref.row==='portfolio')return json(await portfolioRoute(request,env,readValue,ref));
   if(ref.row==='holding')return json(await holdingRoute(request,env,readValue,ref));
   if(ref.row==='capital')return json(await capitalRoute(request,env,readValue,ref));
+  if(ref.row==='year')return json(await yearRoute(request,env,readValue,ref));
   if(ref.row==='property')return json(await propertyRoute(request,env,readValue,ref));
   if(ref.row==='valuation')return json(await valuationRoute(request,env,readValue,ref));
   if(ref.row==='flow')return json(await flowRoute(request,env,readValue,ref));
@@ -138,6 +145,7 @@ async function portfolioRoute(request,env,readValue,ref){
     await env.DB.batch([
       env.DB.prepare('DELETE FROM finance_marks WHERE portfolio = ?').bind(ref.number),
       env.DB.prepare('DELETE FROM finance_capital WHERE holding IN (SELECT id FROM finance_holdings WHERE portfolio = ?)').bind(ref.number),
+      env.DB.prepare('DELETE FROM finance_years WHERE holding IN (SELECT id FROM finance_holdings WHERE portfolio = ?)').bind(ref.number),
       env.DB.prepare('DELETE FROM finance_holdings WHERE portfolio = ?').bind(ref.number),
       env.DB.prepare('DELETE FROM finance_valuations WHERE property IN (SELECT id FROM finance_properties WHERE portfolio = ?)').bind(ref.number),
       env.DB.prepare('DELETE FROM finance_properties WHERE portfolio = ?').bind(ref.number),
@@ -196,7 +204,7 @@ async function markRoute(request,env,readValue,ref){
 // routes below mirror the portfolio and figure routes exactly: a name that can
 // be renamed and sealed, and dated rows whose own content is their revision.
 async function holdingRoute(request,env,readValue,ref){
-  const previous=await env.DB.prepare('SELECT id, portfolio, value, revision FROM finance_holdings WHERE id = ?').bind(ref.number).first();
+  const previous=await env.DB.prepare('SELECT id, portfolio, value, revision, firm FROM finance_holdings WHERE id = ?').bind(ref.number).first();
   const saved=previous?await decryptSettings(previous.value,HOLDING_AAD(ref.number),env):null;
   if(request.method==='GET'){
     if(!previous)fail(404,'Investment not found. Refresh your records.');
@@ -208,21 +216,46 @@ async function holdingRoute(request,env,readValue,ref){
     if(!previous)return {ok:true};
     await env.DB.batch([
       env.DB.prepare('DELETE FROM finance_capital WHERE holding = ?').bind(ref.number),
+      env.DB.prepare('DELETE FROM finance_years WHERE holding = ?').bind(ref.number),
       env.DB.prepare('DELETE FROM finance_holdings WHERE id = ? AND revision = ?').bind(ref.number,previous.revision)
     ]);
     return {ok:true};
   }
-  const context=saved?{...saved,row:'holding',number:ref.number,portfolio:previous.portfolio}:{};
+  const context=saved?{...saved,row:'holding',number:ref.number,portfolio:previous.portfolio,firm:previous.firm}:{};
   const value=normalizeFinance({...input,row:'holding',number:ref.number},context);
   const owner=await env.DB.prepare('SELECT id FROM finance_portfolios WHERE id = ?').bind(value.portfolio).first();
   if(!owner)fail(400,'Save the portfolio before saving an investment in it.');
-  const row={id:ref.number,portfolio:value.portfolio,revision:crypto.randomUUID()};
-  const stored=await encryptSettings({name:value.name,vehicle:value.vehicle,class:value.class,stated:value.stated},HOLDING_AAD(ref.number),env);
+  const row={id:ref.number,portfolio:value.portfolio,firm:value.firm,revision:crypto.randomUUID()};
+  const stored=await encryptSettings({name:value.name,vehicle:value.vehicle,class:value.class,stated:value.stated,
+    share:value.share,follows:value.follows},HOLDING_AAD(ref.number),env);
   const result=previous
-    ? await env.DB.prepare('UPDATE finance_holdings SET portfolio = ?, value = ?, revision = ? WHERE id = ? AND revision = ?').bind(value.portfolio,stored,row.revision,ref.number,previous.revision).run()
-    : await env.DB.prepare('INSERT INTO finance_holdings (id, portfolio, value, revision) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(ref.number,value.portfolio,stored,row.revision).run();
+    ? await env.DB.prepare('UPDATE finance_holdings SET portfolio = ?, value = ?, revision = ?, firm = ? WHERE id = ? AND revision = ?').bind(value.portfolio,stored,row.revision,value.firm,ref.number,previous.revision).run()
+    : await env.DB.prepare('INSERT INTO finance_holdings (id, portfolio, value, revision, firm) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(ref.number,value.portfolio,stored,row.revision,value.firm).run();
   if(!result.meta.changes)fail(409,'This changed. Refresh before saving.');
   return {record:holdingRecord(row,value)};
+}
+
+async function yearRoute(request,env,readValue,ref){
+  const where=[ref.holding,ref.year];
+  const previous=await env.DB.prepare('SELECT holding, year, contributed, distributed, import_id FROM finance_years WHERE holding = ? AND year = ?').bind(...where).first();
+  if(request.method==='GET'){
+    if(!previous)fail(404,'Year not found. Refresh your records.');
+    return {record:yearRecord(previous)};
+  }
+  const input=JSON.parse(await readValue(request));
+  if((previous?yearRecord(previous).revision:null)!==(input.revision??null))fail(409,'This year changed on another device. Cancel your edits and refresh before trying again.');
+  if(request.method==='DELETE'){
+    if(!previous)return {ok:true};
+    await env.DB.prepare('DELETE FROM finance_years WHERE holding = ? AND year = ?').bind(...where).run();
+    return {ok:true};
+  }
+  const value=normalizeFinance({...input,row:'year',holding:ref.holding,year:ref.year});
+  const owner=await env.DB.prepare('SELECT id FROM finance_holdings WHERE id = ?').bind(ref.holding).first();
+  if(!owner)fail(400,'Save the investment before saving a year for it.');
+  const row={holding:ref.holding,year:ref.year,contributed:toCents(value.contributed),distributed:toCents(value.distributed),import_id:value.importId};
+  await env.DB.prepare('INSERT INTO finance_years (holding, year, contributed, distributed, import_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(holding, year) DO UPDATE SET contributed = excluded.contributed, distributed = excluded.distributed, import_id = excluded.import_id')
+    .bind(row.holding,row.year,row.contributed,row.distributed,row.import_id).run();
+  return {record:yearRecord(row)};
 }
 
 async function capitalRoute(request,env,readValue,ref){
@@ -408,6 +441,7 @@ async function importRoute(request,env,readValue,ref){
     env.DB.prepare(`DELETE FROM finance_imports WHERE id NOT IN (SELECT id FROM finance_imports ORDER BY id DESC LIMIT ?)
       AND id NOT IN (SELECT import_id FROM finance_marks WHERE import_id IS NOT NULL
         UNION SELECT import_id FROM finance_capital WHERE import_id IS NOT NULL
+        UNION SELECT import_id FROM finance_years WHERE import_id IS NOT NULL
         UNION SELECT import_id FROM finance_valuations WHERE import_id IS NOT NULL
         UNION SELECT import_id FROM finance_flows WHERE import_id IS NOT NULL
         UNION SELECT import_id FROM finance_totals WHERE import_id IS NOT NULL)`).bind(MAX_IMPORTS)

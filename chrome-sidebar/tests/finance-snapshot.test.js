@@ -38,12 +38,12 @@ const READING={readings:[
 
 // One tool, wired the way the sidebar wires it: a page beside the panel, a
 // saved AI connection, and a portfolio already in the ledger to fold into.
-function financeHost(document,{saved=[],reading=READING,readPage,onIntake,connections=[{id:'connection-1',name:'Synthetic',provider:'openai',hasApiKey:true}]}={}){
+function financeHost(document,{saved=[],reading=READING,walks=null,readPage,onIntake,connections=[{id:'connection-1',name:'Synthetic',provider:'openai',hasApiKey:true}]}={}){
   const writes=[];
   let records=[...saved];
   const tool=mountFinance(document.querySelector('main'),{
     vault:unlockedVault(),credentials:{get:async()=>'token'},
-    readPage:readPage||(async()=>({text:'Individual Brokerage  |  $124,500.50',host:'us.etrade.com',title:'Accounts',trimmed:0,tables:1})),
+    walks,readPage:readPage||(async()=>({text:'Individual Brokerage  |  $124,500.50',host:'us.etrade.com',title:'Accounts',trimmed:0,tables:1})),
     remote:async(token,path,options)=>{
       if(path==='/v1/ai-connections')return {connections};
       onIntake?.(options.value);
@@ -561,5 +561,30 @@ test('a partial list of holdings does not replace the account total it sits unde
   panel.querySelector('button').click();
   await settle(()=>writes.length===2);
   assert.deepEqual([writes[0].class,writes[0].amount],[classById('liquid').code,1668403]);
+  tool.stop();restore();
+});
+
+// At UBS the same button goes through the trusts by itself, and what it brings
+// back is one review: the fund by name and the class total it came out of.
+test('reading UBS goes through its trusts and saves the funds and the totals together',async()=>{
+  const {document,restore}=setup();
+  const trust={id:'p2',row:'portfolio',revision:'r1',number:2,name:'Berry 2020 Irrevocable Family Trust',kind:5,currency:'USD'};
+  let intake=0;
+  const {tool,writes}=financeHost(document,{saved:[trust,{id:'2-4-20260921-5',row:'mark',revision:'r1',portfolio:2,class:4,firm:5,asOf:'2026-09-21',amount:965}],
+    onIntake:()=>{intake++;},readPage:async()=>{throw Error('the open page is not read');},
+    walks:{ubs:async({onProgress})=>{onProgress('Reading…');return [{name:'Irrevocable Tst',securities:500,funds:[{name:'ACME BRAVO XV (ICAPITAL) LP A/O 09/30/2026',price:'',value:1000}]}];}}});
+  await ready(document);
+  tool.site({id:'ubs',label:'UBS',institution:'UBS',kind:'brokerage'});
+  document.getElementById('finance-page-read').click();
+  await settle(()=>document.getElementById('finance-capital-page').textContent.includes('Acme Bravo XV'));
+  const block=document.getElementById('finance-page-block');
+  const buttons=()=>[...block.querySelectorAll('button')].filter(node=>!node.hidden).map(node=>node.textContent);
+  assert.deepEqual(buttons(),['Save','Edit','Discard'],'one review, one row of actions');
+  assert.equal(intake,0,'no model reads it');
+  [...block.querySelectorAll('button')].find(node=>node.textContent==='Save').click();
+  await settle(()=>writes.some(write=>write.row==='capital')&&writes.filter(write=>write.row==='import').length===2);
+  assert.deepEqual(writes.filter(write=>write.row==='mark').map(write=>[write.class,write.amount]).sort((a,b)=>a[0]-b[0]),[[4,0],[10,500]]);
+  assert.deepEqual(writes.filter(write=>write.row==='holding').map(write=>[write.portfolio,write.name]),[[2,'Acme Bravo XV (iCapital) L.P.']]);
+  assert.deepEqual(writes.filter(write=>write.row==='capital').map(write=>[write.value,write.asOf]),[[1000,'2026-09-30']]);
   tool.stop();restore();
 });

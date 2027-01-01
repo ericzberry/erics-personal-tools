@@ -333,6 +333,16 @@ answer and `stated` is what the statement claimed. A position whose two differ
 says so on its own line and in the review, and saving a statement never
 reclassifies the investment: which one is true is the owner's call.
 
+**One investment is one thing followed over time**: the institution it is held
+at (`firm`, a code in the clear, 0 where none is known), the portfolio that holds
+it, and its name — UBS, this trust, this fund. Every dated amount hangs off it.
+
+**A year** (`finance_years`, addressed `h3-2024`) is what the partner paid in and
+was paid out in that year alone, as the Schedule K-1 states it. It is the
+partner's own figure, so it is never scaled by a share, and never added to a
+statement's to-date figures, which already contain it. The form's closing capital
+is a tax basis, not a value, and is not kept.
+
 **A capital account** (`finance_capital`, addressed `h3-20260630`) is one
 statement: the ending capital account value, contributions to date,
 distributions to date, the commitment, and the date it was struck — four
@@ -764,11 +774,11 @@ its record id — an envelope moved to another record does not open.
 
 Personal information uses the shared encrypted IndexedDB adapter and
 authenticated encrypted D1 records (`personal_records`) with per-record
-revisions. Finance uses the same device adapter over six relational tables:
+revisions. Finance uses the same device adapter over these relational tables:
 `finance_portfolios` (id, encrypted name/registration/currency, revision),
 `finance_marks` (portfolio, class, as_of as YYYYMMDD, cents — `WITHOUT ROWID`,
-keyed by the three that identify a figure), and the two pairs that do not reduce
-to a figure — `finance_holdings`/`finance_capital` and
+keyed by the three that identify a figure), and the two groups that do not reduce
+to a figure — `finance_holdings`/`finance_capital`/`finance_years` and
 `finance_properties`/`finance_valuations`, plus `finance_flows` for cash in and
 out, and `finance_totals` for net worth on dates before the ledger existed. All of them travel as one record stream, so one offline queue and one set
 of conflict rules cover every row.
@@ -782,7 +792,7 @@ hex digits of a SHA-256 of what was read; and the rest — the file or page name
 the note on what the reading left out, and each figure it saved with the amount
 it was read as, the amount it replaced and the source lines it was added up
 from — is encrypted like a portfolio's name. Every dated row (`finance_marks`,
-`finance_capital`, `finance_valuations`, `finance_flows`) carries `import_id`,
+`finance_capital`, `finance_years`, `finance_valuations`, `finance_flows`) carries `import_id`,
 the import that last wrote it, so the trail runs statement → proposed figure →
 accepted row, and a row's pointer is the only proof a figure was accepted.
 A save that names no import (an older client) leaves it NULL rather than

@@ -479,6 +479,10 @@
 .fund-quarter--head>:not(:first-child){white-space:normal;text-transform:none;letter-spacing:0;font-size:11px;hyphens:auto}
 .fund-quarter strong.amount{font-weight:500}
 .fund-quarter .fund-cell--carried{color:var(--muted)}
+.fund-quarter .fund-cell--was{display:flex;gap:6px;justify-content:flex-end}
+.fund-quarter .fund-cell--was>:first-child{text-decoration:line-through}
+.year-review>:not(.firm-quarters){display:block}
+.year-review+.year-review{margin-top:12px}
 .firm-cash{margin-top:2px}
 .firm-cash .record-row{padding-block:4px}
 .firm-cash .record-row>p{margin:0;color:var(--muted);font-size:12px}

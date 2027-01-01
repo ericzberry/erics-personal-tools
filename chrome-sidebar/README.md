@@ -1073,6 +1073,31 @@ pages, which is the only work that separates the two groups. UBS joined them on
 `/wma/` is the whole of the application and `/cauth/` is the log-on form, the
 page a refused deep link is sent to, and every public page on it.
 
+**Whose a UBS account is never rests on the reading.** UBS prints the title over
+a group and only a number on each account ("Y1 12345"). So each account
+takes the title of the table row above it on the page
+(`underHeadings`), and a number that cannot be placed is reported, not saved. The
+numbers themselves are never written into this repository.
+
+**Read K-1s** goes through the connected tax folder and reads what each form says
+was paid in and paid out that year. `k1-files.js` fetches the files, `k1.js` reads
+section L on the device and refuses a form whose lines do not come to its own
+closing figure, and `k1-funds.js` files it only where the partnership and the
+partner name one investment between them. Estimates are skipped. What could not
+be placed or read is listed, and nothing is saved until Save.
+
+**At UBS, Read goes and looks.** `ubs-walk.js` opens the balances page in a tab
+of its own, then one holdings page for each trust listed there, and closes the
+tab. `ubs-funds.js` files each private fund by name, under its trust, at the
+"A/O" date UBS prints on it; everything that trades is one Liquid securities
+figure; and the class totals UBS was filed under before go to zero the same day,
+so a fund is not counted in its old lump as well. No model reads these pages.
+
+It is look-only by construction. `ubs-page.js`, the one function run inside UBS,
+takes no instructions and presses nothing, and `allowed` in the walk names the
+only two kinds of address it may open. A page whose parts do not add up to
+UBS's own total is refused rather than saved.
+
 **Arriving that way answers no question.** Being on a bank's website is not the
 same as asking what you are worth, and a net worth that appears because of which
 tab is open is a net worth on whatever screen you happen to be sharing. So an

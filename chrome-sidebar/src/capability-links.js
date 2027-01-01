@@ -20,11 +20,11 @@ export function openFinanceTool({quiet=false}={}){
   const root=document.getElementById('finance-tool');
   if(!root)return null;
   finance??=(async()=>{
-    const [{mountExtensionFinance,openFinanceDetails},{readOpenAccountPage}]=await Promise.all([import('./finance-page.js'),import('./finance-page-read.js')]);
+    const [{mountExtensionFinance,openFinanceDetails},{readOpenAccountPage},{readUbs}]=await Promise.all([import('./finance-page.js'),import('./finance-page-read.js'),import('./ubs-walk.js')]);
     // The panel keeps what it all comes to and the ways a figure gets in; the
     // ledger itself, entity by entity, is read on its own page.
     return mountExtensionFinance(root,{quiet,layout:'panel',openDetails:()=>openFinanceDetails(),
-      readPage:()=>readOpenAccountPage(),onSettings:()=>document.getElementById('open-settings')?.click()});
+      readPage:()=>readOpenAccountPage(),walks:{ubs:readUbs},onSettings:()=>document.getElementById('open-settings')?.click()});
   })();
   finance.then(tool=>tool.quiet(quiet)).catch(()=>{/* A tool that will not mount reports itself through its own caller. */});
   return finance;

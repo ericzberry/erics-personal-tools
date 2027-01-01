@@ -171,7 +171,7 @@ test('a dropped statement is read on arrival, and never offers to be read again'
   // A reading that failed is the one case with something to press, because
   // trying again is the remedy.
   assert.equal($('read-actions').hidden,false);
-  assert.deepEqual([...$('read-actions').querySelectorAll('button')].map(node=>node.textContent),['Read']);
+  assert.deepEqual([...$('read-actions').querySelectorAll('button')].filter(node=>!node.hidden).map(node=>node.textContent),['Read']);
 
   fail=false;
   press(document,'finance-read');

@@ -1,4 +1,4 @@
-import {FinanceView,PortfolioGroup,ImportGroup,BreakdownList,TrendTable,FoldReview,CapitalReview,PagePanel,Figure,money,positionFigures,FigureList,propertyDetail,quarterPoints,quarterChange,PART_WHOLE} from './components/finance.js';
+import {FinanceView,PortfolioGroup,ImportGroup,BreakdownList,TrendTable,FoldReview,CapitalReview,YearReview,PagePanel,Figure,money,positionFigures,FigureList,propertyDetail,quarterPoints,quarterChange,PART_WHOLE} from './components/finance.js';
 import {NetWorthHero,NetWorthChart,HistoryCards,Allocation,LiquiditySummary,PositionsTable,FundHistory,PropertiesTable,Institutions,allocationGroups,changeText} from './components/finance-overview.js';
 import {share} from './components/charts.js';
 import {RecordRow,AttachmentCard,Button,RowAction,Amount,EDIT_GLYPH,DELETE_GLYPH,HISTORY_GLYPH,SHOW_GLYPH,REFRESH_GLYPH,Note,Stack,ActionGroup,Option,setStatus,downloadFile} from './components/ui.js';
@@ -12,7 +12,9 @@ import {normalizeFinance,fundHistory,historyBy,financeSummary,financeCurrencies,
   importRef,importsOf,importOf,importName,importKind,importKindById,fingerprint,seenBefore,sameMoney,importTrail,trailSubject,toCents} from './finance-data.js';
 import {firmLabel} from './account-sites.js';
 import {mountVaultGate,vaultReason} from './vault-gate.js';
+import {yearRef,yearTotals} from './finance-data.js';
 import {firmPerformance} from './firm-history.js';
+import {foldUbs} from './ubs-funds.js';
 const today=()=>new Date().toISOString().slice(0,10);
 // When an import was accepted, in the device's own time: its number is the
 // millisecond it happened.
@@ -26,6 +28,11 @@ const readAt=number=>{const when=new Date(number);return `${when.toLocaleDateStr
 // property's own page and read what it publishes the house is worth. The
 // extension can, the phone cannot, and where it is missing a property is worth
 // whatever was typed against it.
+// `walks` are the sites the host can go through by itself, by site id. Where the
+// open site has one, its Read button reads every trust there instead of the one
+// page in front.
+// `readK1s` is the host's ability to read every K-1 in the owner's tax folder and
+// say which investment each belongs to; where it is missing there is no button.
 // `layout` is how much of the ledger this host has room for. The side panel is
 // `panel`: what it all comes to and the ways a figure gets in, with the rest a
 // press away on a page of its own through `openDetails`. That page, and the
@@ -33,7 +40,7 @@ const readAt=number=>{const when=new Date(number);return `${when.toLocaleDateStr
 // the whole ledger.
 // `today` is the day a figure's age is measured against — today, except in a
 // test that has to know which figures are stale.
-export function mountFinance(root,{credentials,offline,remote,readPage=null,readZestimate=null,onSettings=()=>{},onChanged=()=>{},vault,quiet:hushed=false,layout='page',openDetails=null,today:now=today,download=downloadFile}){
+export function mountFinance(root,{credentials,offline,remote,readPage=null,walks=null,readK1s=null,readZestimate=null,onSettings=()=>{},onChanged=()=>{},vault,quiet:hushed=false,layout='page',openDetails=null,today:now=today,download=downloadFile}){
   const gate=mountVaultGate(root,{
     id:'finance-vault',title:'Net worth',
     // A tool built because the tab beside the panel is a finance page raises no
@@ -51,6 +58,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   // and a dropped statement produce the same thing — figures already folded
   // into one amount per portfolio and asset class — so they are reviewed the
   // same way and saved by the same path.
+  let k1s=null;
   let site=null,snapshot=null,snapshotEditing=false,pageSource=null,fold=null,foldEditing=false;
   // Capital account statements read out of the same file, reviewed on their
   // own. A statement is not a figure — it carries a commitment, what has been
@@ -137,7 +145,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   }
   function trace(ref,amount,{read,from}={}){
     const before=records.find(record=>record.id===ref&&!record.deleting);
-    const was=before?before.amount??before.value:null;
+    const was=before?before.amount??before.value??before.distributed:null;
     return {ref,amount:Number(amount),...(read===undefined||read===null?{}:{read:Number(read)}),
       ...(was===null||was===undefined?{}:{was}),...(before?.importId?{wasImport:before.importId}:{}),
       ...(from?.length?{from}:{})};
@@ -163,7 +171,8 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       const where=twin?[firmLabel(twin.firm),cameFrom(twin.importId)].filter(Boolean).join(' · '):'';
       return {...row,read:row.amount,
         replaces:at&&toCents(at.amount)!==toCents(row.amount)
-          ?`Replaces ${money(signed(at),row.currency)}${origin(importOf(records,at.importId))?` ${origin(importOf(records,at.importId))}`:''}.`:'',
+          ?`Replaces ${money(signed(at),row.currency)}${origin(importOf(records,at.importId))?` ${origin(importOf(records,at.importId))}`:''}.`
+          :row.was?`Was ${money(row.was.amount,row.currency)} on ${row.was.asOf}, now ${row.class===classById('funds').code?'listed by fund':'in Liquid securities'}.`:'',
         twin:twin?`The same amount is already filed${where?` from ${where}`:''}, as of ${twin.asOf}.`:''};
     });
   }
@@ -559,7 +568,36 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     attachment=null;renderAttachment();render();status('','file-status');
   }
   // Only a file that is waiting to be read offers to be read.
-  function syncRead(){$('read-actions').hidden=attachment?.state!=='waiting';}
+  function syncRead(){
+    $('read').hidden=attachment?.state!=='waiting';$('k1-read').hidden=!readK1s||!!k1s?.rows.length;
+    $('read-actions').hidden=$('read').hidden&&$('k1-read').hidden;
+  }
+  function renderK1s(){
+    $('k1-drafts').replaceChildren(...(k1s?[YearReview({...k1s,disabled:busy||!loaded,onSave:saveK1s,
+      onDiscard:()=>{k1s=null;renderK1s();status('','intake-status');}})]:[]));
+    syncRead();
+  }
+  async function readYears(){
+    await run(async token=>{
+      status('Reading K-1s…','intake-status','progress');
+      k1s=await readK1s(token,records,{onProgress:text=>status(text,'intake-status','progress')});
+      status(k1s.rows.length?'':'No new K-1 figures.','intake-status',k1s.rows.length?'':'alert');
+    },'intake-status');
+  }
+  async function saveK1s(){
+    const trail=beginImport({kind:'file',name:'Schedule K-1s'}),review=k1s;
+    let saved=0;
+    while(review.rows.length){
+      const row=review.rows[0],value={row:'year',holding:row.holding,year:row.year,contributed:row.contributed,distributed:row.distributed,importId:trail.number};
+      const id=yearRef(value),existing=records.find(record=>record.id===id),line=trace(id,row.distributed,{from:row.files});
+      if(!await run(token=>offline.request(token,`/v1/finance/${id}`,{method:'PUT',value:normalizeAndStamp(value,id,existing)}),'intake-status'))break;
+      trail.lines.push(line);review.rows.shift();saved++;
+    }
+    await saveImport(trail,'intake-status');
+    if(!review.rows.length){k1s=null;status(`Saved ${saved} year${saved===1?'':'s'}.`,'intake-status','success');}
+    if(saved)onChanged();
+    renderK1s();
+  }
   // Dropping a statement is asking for it to be read, the way dropping a tax
   // document is asking for it to be named. A file that cannot be read yet —
   // offline, not connected, another errand running — waits for Read instead.
@@ -605,7 +643,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     const id=await connectionId(token);
     const result=await remote(token,`/v1/ai-connections/${id}/finance-intake`,{method:'POST',value:{today:today(),...input},timeoutMs:130000});
     const parsed=parseFinanceUpdates(result);
-    const folded=foldReadings(parsed.readings,portfolios(),{institution,firm,
+    const folded=foldReadings(parsed.readings,portfolios(),{institution,firm,source:input.text||'',
       defaultClass:classById(SITE_CLASSES[siteKind]||'')?.code??null});
     // A dropped file is one errand, whatever kind of document it turns out to
     // be. The owner should not have to say "this one is a capital account
@@ -639,9 +677,9 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     $(into).replaceChildren(...(capital?.rows.length?[CapitalReview({
       rows:capital.rows,notes:capital.notes,portfolios:choices,
       editing:capitalEditing,disabled:busy||!loaded,
-      onSave:saveCapitalReview,
-      onEdit:()=>{capitalEditing=true;renderCapital();},
-      onDiscard:()=>{const from=capitalSource;capital=null;capitalEditing=false;renderCapital();status('',from==='page'?'snapshot-status':'intake-status');settleAttachment();},
+      onSave:()=>joined()?saveJoined():saveCapitalReview(),
+      onEdit:()=>{capitalEditing=true;renderCapital();if(joined()){snapshotEditing=true;renderSnapshot();}},
+      onDiscard:()=>{if(joined()){discardJoined();return;}const from=capitalSource;capital=null;capitalEditing=false;renderCapital();status('',from==='page'?'snapshot-status':'intake-status');settleAttachment();},
       onField:(index,key,value)=>{
         const row=capital.rows[index];
         // Moving a statement to a portfolio that already exists drops the
@@ -678,6 +716,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   function showCapital(result,source,from=null){
     capital=result.capital.rows.length?{rows:result.capital.rows.map(row=>({...row,read:row.value})),notes:result.capital.notes,source:from}:null;
     capitalEditing=false;capitalSource=source;renderCapital();
+    if(joined())renderSnapshot();
   }
   // What a reading was, for the import its figures will be saved under: what
   // kind of thing, where, a print of it, and what the reading itself said it
@@ -726,7 +765,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     if(!readPage){$('snapshot-body').replaceChildren();pageSource=null;return;}
     $('tabs').rename('page',site?.label||'This page');
     $('snapshot-body').replaceChildren(PagePanel({
-      site,rows:snapshot?.rows||[],editing:snapshotEditing,disabled:busy||!loaded,source:pageSource,
+      site,rows:snapshot?.rows||[],editing:snapshotEditing,disabled:busy||!loaded,source:pageSource,actions:!joined(),
       onRead:readOpenPage,onSave:()=>saveReview('snapshot'),
       onEdit:()=>{snapshotEditing=true;renderSnapshot();},
       onDiscard:()=>{snapshot=null;snapshotEditing=false;pageSource=null;renderSnapshot();status('','snapshot-status');},
@@ -745,6 +784,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   // the same way with nothing assumed about it.
   async function readOpenPage(){
     if(!readPage)return;
+    if(walks?.[site?.id])return readSite(site);
     await run(async token=>{
       status(site?`Reading your ${site.label} accounts…`:'Reading the accounts on this page…','snapshot-status','progress');
       const page=await readPage();
@@ -782,6 +822,43 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       status(say,'snapshot-status',say?'alert':'');
     },'snapshot-status');
   }
+
+  // The same errand where the host can go through the site itself. What comes
+  // back is already figures, so no model reads it, and what it found is one
+  // review: a fund by name and the class total it came out of are only right
+  // together, so they are saved and discarded together.
+  async function readSite(from){
+    await run(async()=>{
+      const walked=await walks[from.id]({onProgress:text=>status(text,'snapshot-status','progress')});
+      const firm=firmCode(from.id);
+      const result=foldUbs(walked,records,{institution:institutionName(from.institution),firm,today:today()});
+      const source=readingSource(result,{kind:'page',firm,print:await fingerprint(JSON.stringify(walked)).catch(()=>''),name:from.label});
+      pageSource=null;
+      snapshot={rows:annotate(result.marks),notes:result.notes,source,joined:!!result.capital.rows.length};snapshotEditing=false;renderSnapshot();
+      showCapital(result,'page',source);
+      const say=[found(result)?'':`No holdings were found at ${from.label}.`,...result.notes].filter(Boolean).join(' ');
+      status(say,'snapshot-status',say?'alert':'');
+    },'snapshot-status');
+  }
+  const joined=()=>!!(snapshot?.joined&&capital&&capitalSource==='page');
+  async function saveJoined(){
+    // The class totals first: they make any portfolio the funds go into, and a
+    // save cut short then leaves a fund missing rather than counted twice.
+    const names=new Map((snapshot?.rows||[]).filter(row=>row.isNew).map(row=>[row.portfolio,row.name]));
+    const waiting=capital;
+    await saveReview('snapshot');
+    if(snapshot?.rows.length)return;
+    capital=waiting;
+    for(const row of capital.rows){
+      const made=row.portfolioIsNew&&portfolios().find(entry=>entry.name===(names.get(row.portfolio)||row.portfolioName));
+      if(made)Object.assign(row,{portfolio:made.number,portfolioName:made.name,portfolioIsNew:false});
+    }
+    await saveCapitalReview();
+  }
+  const discardJoined=()=>{
+    snapshot=null;snapshotEditing=false;capital=null;capitalEditing=false;
+    renderSnapshot();renderCapital();status('','snapshot-status');settleAttachment();
+  };
 
   // Saved one row at a time through the same validator and queue as a figure
   // typed by hand: nothing about an AI reading bypasses a check. A portfolio
@@ -843,7 +920,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
         else{
           holding=nextHolding();
           if(!await saveHolding({number:holding,portfolio,name:row.name,vehicle:row.vehicle,class:row.class,
-            stated:row.stated,share:row.share,follows:row.follows},target))break;
+            stated:row.stated,share:row.share,follows:row.follows,firm:trail.firm},target))break;
           madeHoldings.set(row.holding,holding);trail.made.push(holdingRef(holding));
         }
       }
@@ -852,8 +929,9 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
         // to the statement, and it is written first: a statement saved against
         // the old share would be counted at it until the next render.
         const current=holdingOf(holding);
-        if(current&&(current.share??WHOLE_SHARE)!==(row.share??WHOLE_SHARE)
-          &&!await saveHolding({...current,share:row.share},target))break;
+        // Where it is held is learned the same way, from the first page to show it.
+        if(current&&((current.share??WHOLE_SHARE)!==(row.share??WHOLE_SHARE)||trail.firm&&!current.firm)
+          &&!await saveHolding({...current,share:row.share,firm:current.firm||trail.firm},target))break;
       }
       // One vehicle, one capital account: a statement for a position that
       // follows another is filed against the one that holds it, where every
@@ -877,7 +955,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     return run(token=>offline.request(token,`/v1/finance/${id}`,{method:'PUT',
       value:normalizeAndStamp({row:'holding',number:holding.number,portfolio:holding.portfolio,name:holding.name,
         vehicle:holding.vehicle,class:holding.class,stated:holding.stated??0,
-        share:holding.share??WHOLE_SHARE,follows:holding.follows??0},id,existing)}),target);
+        share:holding.share??WHOLE_SHARE,follows:holding.follows??0,firm:holding.firm??existing?.firm??0},id,existing)}),target);
   }
   function saveCapital(entry,target='inv-status'){
     const value={row:'capital',holding:entry.holding,asOf:entry.asOf,value:entry.value,
@@ -1050,7 +1128,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       // figures it read as one of them.
       const asOf=current?dated(current.asOf,against):'';
       const figures=FigureList([...(asOf?[['As of',asOf]]:[]),...positionFigures(position,portfolio.currency)]);
-      const notes=[current?'':'No statement yet',
+      const notes=[current?'':'No statement yet',yearsSaid(position,portfolio.currency),
         position.disputed?`The statement calls this a ${vehicleLabel(holding.stated)}.`:''];
       // The name alone. What kind of vehicle it is was run onto the name, and
       // a fund's long legal name then wrapped into "… L.P. · Fund ·" with the
@@ -1191,6 +1269,11 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     renderSources();
     renderPosition();
   }
+  function yearsSaid(position,code){
+    if(!position.years.length)return '';
+    const {span,contributed,distributed}=yearTotals(position.years);
+    return `K-1s ${span}: ${[contributed?`${money(contributed,code)} paid in`:'',distributed?`${money(distributed,code)} paid out`:'nothing paid out'].filter(Boolean).join(', ')}`;
+  }
   // The private positions and the houses, each set out as one table across
   // every entity. In the list above they sit inside the entity that holds
   // them, which answers whose they are; here they sit beside each other, which
@@ -1211,7 +1294,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     // A fund is drawn over time once it has more than one quarter to show;
     // with one, it would be this table again.
     const funds=fundHistory(positions.map(entry=>entry.position),
-      {portfolioName:number=>groups.find(group=>group.portfolio.number===number)?.portfolio.name||`Portfolio ${number}`}).filter(fund=>fund.quarters.length>1);
+      {portfolioName:number=>groups.find(group=>group.portfolio.number===number)?.portfolio.name||`Portfolio ${number}`}).filter(fund=>fund.quarters.length>1||fund.years.length);
     $('fund-history-panel').hidden=!funds.length;
     $('fund-history').replaceChildren(...(funds.length?[FundHistory({funds,currency})]:[]));
     $('positions').replaceChildren(...(positions.length?[PositionsTable({currency,
@@ -1220,14 +1303,14 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
       rows:positions.map(entry=>{
         const {portfolio,position}=entry,holding=position.holding,current=position.current,owes=committed(entry);
         return {name:holding.name,pending:!!holding.pending,
-          meta:[portfolio.name,vehicleShort(holding.vehicle),
+          meta:[firmLabel(holding.firm),portfolio.name,vehicleShort(holding.vehicle),
             (position.share??WHOLE_SHARE)===WHOLE_SHARE?'':`${shareText(position.share)} of the vehicle`,
             current?since(current.asOf):'no statement yet',holding.pending?'waiting to sync':''].filter(Boolean).join(' · '),
           called:owes&&position.commitment>0?position.contributed/position.commitment:null,
           committed:owes?position.commitment:null,contributed:position.contributed,distributed:position.distributed,
           unfunded:owes?position.unfunded:null,value:position.value,multiple:position.multiple,
           flows:owes?['Funded','Returned']:['Invested','Proceeds'],
-          notes:position.disputed?[`The statement calls this a ${vehicleLabel(holding.stated)}.`]:[],
+          notes:[yearsSaid(position,portfolio.currency),position.disputed?`The statement calls this a ${vehicleLabel(holding.stated)}.`:''].filter(Boolean),
           actions:[rowAction(EDIT_GLYPH,`Edit ${holding.name}`,()=>fillInvestment(position))]};
       })})]:[]));
     const houses=groups.flatMap(group=>group.properties.map(entry=>({portfolio:group.portfolio,entry})))
@@ -1406,7 +1489,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
     $('inv-save').disabled=busy||!loaded;$('inv-cancel').disabled=busy;
     $('prop-save').disabled=busy||!loaded;$('prop-cancel').disabled=busy;
     $('flow-save').disabled=busy||!loaded;$('flow-cancel').disabled=busy;
-    $('read').disabled=busy||!loaded||globalThis.navigator?.onLine===false;syncRead();
+    $('read').disabled=$('k1-read').disabled=busy||!loaded||globalThis.navigator?.onLine===false;renderK1s();
     $('drop').disabled=busy||!loaded;
     // Beside the title, only what applies: a quiet arrival can be asked for the
     // ledger, a loaded one can be refreshed, and one that never loaded needs
@@ -1478,7 +1561,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   function clear(){
     generation++;records=[];loaded=false;activeToken='';connection='';attachment=null;
     fold=null;foldEditing=false;snapshot=null;snapshotEditing=false;pageSource=null;engaged=false;
-    capital=null;capitalEditing=false;capitalSource='file';
+    capital=null;capitalEditing=false;capitalSource='file';k1s=null;
     clearForm();clearInvestmentForm();clearPropertyForm();clearFlowForm();renderFold();renderCapital();renderAttachment();renderSnapshot();
     status('','snapshot-status');
     status('Unlock this section with your passkey.','status','alert');
@@ -1505,6 +1588,7 @@ export function mountFinance(root,{credentials,offline,remote,readPage=null,read
   }
 
   $('read').addEventListener('click',read);
+  $('k1-read').addEventListener('click',readYears);
   // The rest of the ledger is a page of its own, opened by the host that has
   // one to open.
   $('details')?.addEventListener('click',()=>openDetails?.());

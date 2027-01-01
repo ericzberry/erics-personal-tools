@@ -827,7 +827,7 @@ const capital=(entry)=>({...normalizeFinance({row:'capital',...entry}),id:capita
 
 test('an investment and its capital account are their own rows, addressed apart from every other',()=>{
   const fund=normalizeFinance({row:'holding',number:1,portfolio:3,name:'Acme Ventures Fund III, L.P.',vehicle:1,class:4,stated:3});
-  assert.deepEqual(Object.keys(fund),['row','number','portfolio','name','vehicle','class','stated','share','follows']);
+  assert.deepEqual(Object.keys(fund),['row','number','portfolio','name','vehicle','class','stated','share','follows','firm']);
   // A position states its own figures unless it is pointed at one that holds
   // them, and it can never be pointed at itself.
   assert.equal(fund.follows,0);
@@ -860,7 +860,7 @@ test('an investment and its capital account are their own rows, addressed apart 
   assert.deepEqual(parseRef('h7-20260630'),{row:'capital',holding:7,asOf:'2026-06-30'});
   // Only a figure begins with a digit, so no prefix can be mistaken for another.
   assert.deepEqual(parseRef('3-4-20260630'),{row:'mark',portfolio:3,class:4,asOf:'2026-06-30',firm:0});
-  for(const bad of ['h0','h7-2026','h7-20260630-x','hh7'])assert.equal(parseRef(bad),null,bad);
+  for(const bad of ['h0','h7-202','h7-1999','h7-20260630-x','hh7'])assert.equal(parseRef(bad),null,bad);
 
   for(const change of [{vehicle:99},{vehicle:'fund'},{class:23},{name:'  '},{portfolio:0}])
     assert.throws(()=>normalizeFinance({row:'holding',number:1,portfolio:3,name:'A fund',vehicle:1,class:4,...change}),undefined,JSON.stringify(change));
@@ -1653,4 +1653,61 @@ test('past totals come before the ledger and never beside it',async()=>{
   assert.deepEqual(points.map(point=>[point.label,point.complete]),[['2023 Q2',true],['2026 Q2',true],['2026 Q3',true]]);
   assert.deepEqual(quarterChange(points),{amount:10,since:'2026 Q2'});
   assert.deepEqual(netWorthSeries(records,{currency:'EUR'}),[]);
+});
+
+// The page as the reader hands it over: a row per group, then its accounts,
+// with the title on the group's row alone. Twice a model returned the numbers
+// without it, and every account became a portfolio called "Y1 10001".
+const UBS_GROUPS=[
+  ['Joint Accounts','Eric and Ariana Berry Estate',['10001','10003','10004','10005','10013','10017','10023','10024']],
+  ['Descendants Tst','Berry 2020 Descendants’ Irrevocable Trust',['10006','10009','10010','10011','10018','10027','10028']],
+  ['Irrevocable Tst','Berry 2020 Irrevocable Family Trust',['10002','10007','10008','10012','10016','10025','10026']],
+  ['AE 2021 Trust','Berry AE 21 Irrevocable Trust',['10014','10019','10020','10021','10022']],
+  ['JT Liquidity','Eric and Ariana Berry Estate',['10015']]
+];
+const UBS_BOOKS=[['Eric and Ariana Berry Estate',1],['Berry 2020 Irrevocable Family Trust',5],
+  ['Berry 2020 Descendants’ Irrevocable Trust',5],['Berry AE 21 Irrevocable Trust',5]]
+  .map(([name,kind],index)=>({row:'portfolio',number:index+1,name,kind,currency:'USD'}));
+const ubsReading=(account,value,label='Global Equity')=>({account,label,class:classById('liquid').code,
+  registration:'',scope:'account',value,asOf:'2027-01-01',confidence:'high',reason:''});
+const ubsPage=groups=>['Total value  |  Cash Available  |  Change In Value','Investment Accounts  |  $26,925,388.90  |  $211,621.55',
+  ...groups.flatMap(([heading,,numbers])=>[`${heading}  |  $1,000.00  |  $0.00`,
+    ...numbers.map(number=>`Y1 ${number}  |  Global Equity  |  $100.00  |  $0.00`)])].join('\n');
+
+test('twenty-eight bare UBS numbers land in the four entities they belong to',()=>{
+  let value=0;
+  const expected={};
+  const readings=UBS_GROUPS.flatMap(([,owner,numbers])=>numbers.map(number=>{
+    value+=100;expected[owner]=(expected[owner]||0)+value;
+    return ubsReading(`Y1 ${number}`,value);
+  }));
+  assert.equal(readings.length,28);
+  const folded=foldReadings(readings,UBS_BOOKS,{institution:'UBS',source:ubsPage(UBS_GROUPS),today:'2027-01-01'});
+  assert.deepEqual(folded.portfolios,[]);
+  const filed={};
+  for(const mark of folded.marks)filed[mark.name]=(filed[mark.name]||0)+mark.amount;
+  assert.deepEqual(filed,expected);
+  assert.deepEqual(folded.notes,[]);
+});
+
+test('a UBS account opened since takes its holder from the page, not from a list',()=>{
+  const source=ubsPage([['Descendants Tst','',['10006','91001']],['GST Exempt Tst','',['91002']],['AE 2021 Trust','',['91003']]]);
+  const fold=readings=>foldReadings(readings,UBS_BOOKS,{institution:'UBS',source,today:'2027-01-01'});
+  const filed=fold([ubsReading('Y1 91001',10),ubsReading('Y1 91003',30)]);
+  assert.deepEqual(filed.portfolios,[]);
+  assert.deepEqual(filed.marks.map(mark=>[mark.name,mark.amount]),
+    [['Berry 2020 Descendants’ Irrevocable Trust',10],['Berry AE 21 Irrevocable Trust',30]]);
+  // The reading carried the wrong heading down; the page's own row outranks it.
+  assert.equal(fold([ubsReading('Joint Accounts Y1 91001',10)]).marks[0].name,'Berry 2020 Descendants’ Irrevocable Trust');
+  // A title nobody has listed is itself, never the group above it.
+  const fresh=fold([ubsReading('Y1 91002',20)]);
+  assert.match(fresh.portfolios[0].name,/^GST Exempt Tst/);
+  assert.equal(fresh.marks.length,1);
+});
+
+test('a number nobody can place is reported, never made into a portfolio',()=>{
+  const folded=foldReadings([ubsReading('Y1 10001',5),ubsReading('Y1 99999',7)],UBS_BOOKS,{institution:'UBS',source:ubsPage(UBS_GROUPS),today:'2027-01-01'});
+  assert.deepEqual(folded.portfolios,[]);
+  assert.deepEqual(folded.marks.map(mark=>mark.amount),[5]);
+  assert.match(folded.notes.join(' '),/Not saved.*Y1 99999/);
 });

@@ -161,7 +161,7 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   `unlockInWindow()`, which runs the check in `unlock.html` and lets the panel
   adopt the session it stores.
 - **Family context** — `people-data.js`, `people-offline.js`, `people.js` and `components/people.js` are shared with mobile. `people-page.js` mounts the extension. See [FAMILY_CONTEXT.md](FAMILY_CONTEXT.md).
-- **Travel browser execution** — `trip-research.js` orchestrates sequential all-source or individual-source research, quoted offer extraction and persisted checkpoints; extension-only `trip-browser.js` and `trip-browser-page.js` operate owned Chrome tabs. Extension-only `card-update.js` and `issuer-page.js` run **Update cards** in Rewards: they open the owner's signed-in Amex and Chase pages, read credits and offers, and add offers; `openSetup` there opens one benefit's setup, whose target the shared `benefit-setup.js` names. Extension-only `rewards-capture.js` forwards encountered issuer offers into the Rewards catalogue through the registered balance-intake action. `travel.browser` is the registered AI action. Mobile reads the resulting evidence offline.
+- **Travel browser execution** — `trip-research.js` orchestrates sequential all-source or individual-source research, quoted offer extraction and persisted checkpoints; extension-only `trip-browser.js` and `trip-browser-page.js` operate owned Chrome tabs. Extension-only `card-update.js` and `issuer-page.js` run **Update cards** in Rewards: they open the owner's signed-in Amex and Chase pages, read credits and offers, and add offers; `openSetup` there opens one benefit's setup, whose target the shared `benefit-setup.js` names. Extension-only `ubs-walk.js` and `ubs-page.js` read each trust's holdings at UBS for Net worth, by address and without pressing anything; shared `ubs-funds.js` folds what they find into the ledger. Extension-only `rewards-capture.js` forwards encountered issuer offers into the Rewards catalogue through the registered balance-intake action. `travel.browser` is the registered AI action. Mobile reads the resulting evidence offline.
 - **Travel planning** — `trip-data.js` (bounded hotel/flight research, exact search context, evidence age and eligibility), `trips-offline.js` (encrypted offline records and conflict resolution), `trips.js` and `components/trips.{js,css}` (shared controller and comparison). All five ship to mobile via its build list and service-worker shell. See [TRAVEL_PLANNING.md](TRAVEL_PLANNING.md).
 - **Per-capability data + offline wrappers** — `travel-data.js`/`travel-offline.js`,
   `card-data.js`/`cards-offline.js` (the reward rates and the comparison, plus
@@ -476,7 +476,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   be sent an image — never copy model IDs into features).
 - Schema: `schema.sql` (`ai_connections`, `rewards_wallet`), `travel-schema.sql`
   (`travel_records`), `trips-schema.sql` (`trip_records`, additive upgrade and expiry index), `people-schema.sql` (`people_records`, additive upgrade), `cards-schema.sql` (`card_records`), `finance-schema.sql`
-  (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`,
+  (`finance_portfolios`, `finance_marks`, `finance_holdings`, `finance_capital`, `finance_years`,
   `finance_properties`, `finance_valuations`, `finance_flows`, `finance_totals`, `finance_imports`), `planning-schema.sql` (`planning_records`), `tax-figures-schema.sql` (`tax_figures`), `personal-schema.sql` (`personal_records`, `personal_images`), `health-schema.sql` (`health_records`),
   `reminders-schema.sql` (`reminder_records`), `gifts-schema.sql` (`gift_records`), `sizes-schema.sql` (`size_records`),
   `replacements-schema.sql` (`replacement_records`), `clearing-schema.sql` (`clearing_records`),
@@ -496,7 +496,7 @@ copies the shared sidebar modules into `dist/app/shared/` and the config JSON in
   `finance-schema.sql` so no routine schema apply can repeat it.
   `finance-imports.sql` is the one-time additive upgrade that gives the four
   dated finance tables their `import_id` column on a database made before it
-  (with `finance-capital-unfunded.sql`, one of the two `ALTER` files).
+  (with `finance-capital-unfunded.sql` and `finance-holding-firm.sql`, one of the three `ALTER` files).
 - `scripts/trips.mjs` — agent-operated saved research intake: `list`, `show UUID`, `save FILE [--confirm]`; uses the existing Keychain credential adapter.
 - `scripts/publish-release.js` — publishes a release version to D1 (required step of
   every app release). `scripts/backup.mjs` — the backup from a terminal: status,

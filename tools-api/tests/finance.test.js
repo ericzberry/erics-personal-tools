@@ -616,3 +616,35 @@ test('a document photo is kept only sealed, listed without its content, and dele
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM personal_images').get().n,0);
   assert.equal((await request(env,path,'DELETE',{revision:operation})).status,200,'already gone is what a delete asked for');
 });
+
+test('an investment keeps where it is held, its share, and a row per tax year',async()=>{
+  const {sql,env}=environment('finance-schema.sql');
+  const put=async(ref,value)=>(await (await request(env,`/v1/finance/${ref}`,'PUT',value)).json()).record;
+  const all=async()=>(await (await request(env,'/v1/finance')).json()).records;
+  await put('p1',{row:'portfolio',name:'Synthetic Trust',kind:5,currency:'USD',revision:null});
+  const made=await put('h1',{row:'holding',portfolio:1,name:'Acme III',vehicle:1,class:5,share:3500,firm:5,revision:null});
+  const read=(await all()).find(record=>record.id==='h1');
+  assert.deepEqual([read.firm,read.share,read.follows],[5,3500,0]);
+  assert.equal(sql.prepare('SELECT firm FROM finance_holdings').get().firm,5);
+  // A client that has never heard of either leaves both alone.
+  const renamed=await put('h1',{row:'holding',portfolio:1,name:'Acme Three',vehicle:1,class:5,revision:made.revision});
+  assert.deepEqual([renamed.firm,renamed.share],[5,3500]);
+  const year=await put('h1-2024',{row:'year',contributed:100.5,distributed:20,revision:null});
+  assert.deepEqual(year,{id:'h1-2024',row:'year',revision:'10050:2000',holding:1,year:2024,contributed:100.5,distributed:20,importId:null});
+  assert.equal((await request(env,'/v1/finance/h1-2024','PUT',{contributed:1,distributed:1,revision:null})).status,409);
+  assert.equal((await request(env,'/v1/finance/h9-2024','PUT',{contributed:1,distributed:1,revision:null})).status,400);
+  await put('h1-2025',{contributed:0,distributed:5,revision:null});
+  assert.deepEqual((await all()).filter(record=>record.row==='year').map(record=>record.year),[2025,2024]);
+  assert.equal((await request(env,'/v1/finance/h1-2025','DELETE',{revision:'0:500'})).status,200);
+  assert.equal((await request(env,'/v1/finance/h1','DELETE',{revision:renamed.revision})).status,200);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM finance_years').get().n,0);
+});
+
+test('finance-holding-firm.sql upgrades a ledger without touching an investment',()=>{
+  const {sql}=environment('finance-schema.sql');
+  sql.exec("DROP TABLE finance_holdings; CREATE TABLE finance_holdings (id INTEGER PRIMARY KEY, portfolio INTEGER NOT NULL, value TEXT NOT NULL, revision TEXT NOT NULL); INSERT INTO finance_holdings VALUES (1, 1, 'sealed', 'r');");
+  const upgrade=readFileSync(new URL('../finance-holding-firm.sql',import.meta.url),'utf8');
+  sql.exec(upgrade);
+  assert.deepEqual({...sql.prepare('SELECT * FROM finance_holdings').get()},{id:1,portfolio:1,value:'sealed',revision:'r',firm:0});
+  assert.throws(()=>sql.exec(upgrade),/duplicate column/);
+});

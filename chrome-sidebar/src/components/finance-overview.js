@@ -278,6 +278,18 @@ export function PositionsTable({rows=[],totals=null,currency='USD'}){
   ],{className:'overview-table overview-table--positions',role:'table','aria-label':'Private investments'});
 }
 
+// What was paid in and paid out each year, newest first. `rows` carry the year as
+// their label, with the holder's name after it where there is more than one.
+export function YearLines({rows=[],currency='USD'}){
+  const figure=(value,was)=>!value&&was===undefined?Label('—',{className:'overview-none'})
+    :was===undefined||was===value?Amount(value,currency):Stack([Label(money(was,currency),{className:'fund-cell--carried'}),Amount(value,currency)],{className:'fund-cell--was'});
+  return Stack([
+    Stack(['Year','Paid in','Paid out'].map(text=>Label(text)),{className:'fund-quarter fund-quarter--cols-3 fund-quarter--head','aria-hidden':'true'}),
+    ...rows.map(row=>Stack([Label(row.label),figure(row.contributed,row.was?.contributed),figure(row.distributed,row.was?.distributed)],
+      {className:'fund-quarter fund-quarter--cols-3','aria-label':`${row.label}: paid in ${money(row.contributed,currency)}, paid out ${money(row.distributed,currency)}`}))
+  ],{className:'firm-quarters'});
+}
+
 // Each fund quarter by quarter, in every entity that holds it: one card a fund,
 // laid out the way an institution's is, so the two read alike. The line is the
 // fund's total across entities; the rows are each quarter, newest first, one
@@ -303,7 +315,7 @@ export function FundHistory({funds=[],currency='USD'}){
       read.length>1?LineChart({label:`${fund.name}, value by quarter`,height:84,marks:'last',axis:'ends',
         points:read.map(quarter=>({label:quarter.label,value:quarter.total,x:quarter.period%10+Math.floor(quarter.period/10)*4})),
         format:value=>money(value,currency),short:(value,digits)=>moneyShort(value,currency,digits)}):null,
-      Stack([
+      fund.quarters.length?Stack([
         Stack(['Quarter',...(many?[...fund.holders.map(holder=>holder.name),'Total']:['Value'])].map(text=>Label(text)),
           {className:`fund-quarter fund-quarter--cols-${Math.min(columns,5)} fund-quarter--head`,'aria-hidden':'true'}),
         ...[...fund.quarters].reverse().map(quarter=>Stack([
@@ -313,7 +325,8 @@ export function FundHistory({funds=[],currency='USD'}){
             :quarter.read||quarter.carried?Label(money(quarter.total,currency),{className:'fund-cell--carried'}):Label('—',{className:'overview-none'})]:[])
         ],{className:`fund-quarter fund-quarter--cols-${Math.min(columns,5)}`,
           'aria-label':`${quarter.label}: ${quarter.cells.map((entry,index)=>`${fund.holders[index].name} ${entry?money(entry.value,currency):'none'}${entry?.carried?` (carried from ${entry.asOf})`:''}`).join(', ')}${many?`, total ${money(quarter.total,currency)}`:''}`}))
-      ],{className:'firm-quarters'})
+      ],{className:'firm-quarters'}):null,
+      fund.years?.length?YearLines({currency,rows:fund.years.map(entry=>({...entry,label:many?`${entry.year} · ${entry.holder}`:String(entry.year)}))}):null
     ],{className:'firm-card fund-card','aria-label':fund.name});
   }),{className:'firm-cards fund-cards'});
 }

@@ -1,7 +1,7 @@
 import {mountFinance} from './finance.js';
 import {financeOffline} from './finance-offline.js';
 import {readZestimate} from './zestimate.js';
-import {cloudRequest,CONNECTION_KEY} from './cloud-storage.js';
+import {cloudRequest,cloudDownload,CONNECTION_KEY} from './cloud-storage.js';
 import {travelChanges} from './travel-changes.js';
 const storage=globalThis.chrome?.storage?.local;
 const credentials={
@@ -24,6 +24,11 @@ export function mountExtensionFinance(root,options={}){
   const changes=travelChanges(marker=>{if(!mine.delete(marker))tool.changed();},{resource:'finance'});
   const tool=mountFinance(root,{offline:financeOffline(),remote:cloudRequest,credentials,
     readZestimate:globalThis.chrome?.tabs?(link,address)=>readZestimate(link,{address}):null,
+    // The reader and its PDF code arrive with the press, not with the ledger.
+    readK1s:async(token,records,{onProgress})=>{
+      const [{readFiledK1s},{foldK1s}]=await Promise.all([import('./k1-files.js'),import('./k1-funds.js')]);
+      return foldK1s(await readFiledK1s(token,{remote:cloudRequest,download:cloudDownload,onProgress}),records);
+    },
     onChanged:()=>{const marker=changes.publish();if(marker)mine.add(marker);},
     ...options});
   window.addEventListener('pagehide',()=>changes.close(),{once:true});

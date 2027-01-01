@@ -2,7 +2,7 @@ import * as UI from './ui.js';
 import {ASSET_CLASSES,REGISTRATIONS,VEHICLES,VALUE_SOURCES,WHOLE_SHARE,classLabel,registrationLabel,vehicleLabel,vehicleShort,vehicleFigures,valueSourceLabel,classSide,signed,shareText} from '../finance-data.js';
 import {ACCEPTED} from '../statement-text.js';
 import {FINANCE_SITES} from '../account-sites.js';
-import {OverviewSection,Figure} from './finance-overview.js';
+import {OverviewSection,Figure,YearLines} from './finance-overview.js';
 const {Stack,Section,GroupTitle,Note,Notice,Badge,Button,ActionGroup,Disclosure,SettingsGroup,FormField,Form,Strong,Label,Text,ToolTitle,Link,Tabs,Amount}=UI;
 export const {money}=UI;
 
@@ -78,6 +78,7 @@ export const propertyDetail=(entry,currency)=>[
 // One action group, two kinds of review — extracted rather than written twice
 // so the two cannot drift apart. The verbs stand alone: the review above them
 // is what they act on, and "Save these capital accounts" only said it again.
+// `onEdit` is left out where there is nothing to type: the figures are a form's.
 function ReviewActions({editing,disabled,onSave,onEdit,onDiscard}){
   const action=(label,variant,handler)=>{
     const node=Button(label,{variant,size:'compact',disabled});
@@ -88,7 +89,7 @@ function ReviewActions({editing,disabled,onSave,onEdit,onDiscard}){
   // read as one more row of the reading rather than what to do about it.
   return ActionGroup([
     action('Save','primary',onSave),
-    ...(editing?[]:[action('Edit','secondary',onEdit)]),
+    ...(editing||!onEdit?[]:[action('Edit','secondary',onEdit)]),
     action('Discard','subtle',onDiscard)
   ],{compact:true,className:'action-group action-group--compact review-actions'});
 }
@@ -107,7 +108,7 @@ function ReviewActions({editing,disabled,onSave,onEdit,onDiscard}){
 //
 // Nothing explains itself here. The figures are the review, and the status line
 // under them already says how many were read and how many were kept.
-export function FoldReview({rows=[],editing=false,disabled=false,onSave,onEdit,onDiscard,onAmount}){
+export function FoldReview({rows=[],editing=false,disabled=false,actions=true,onSave,onEdit,onDiscard,onAmount}){
   const shared=rows.length&&rows.every(row=>row.asOf===rows[0].asOf)?rows[0].asOf:'';
   // "new" is worth a word when it separates these figures from the ones landing
   // in a portfolio that already exists. The first reading of an institution
@@ -136,7 +137,8 @@ export function FoldReview({rows=[],editing=false,disabled=false,onSave,onEdit,o
         group.kind?Badge(registrationLabel(group.kind),{className:'pill portfolio-kind'}):null],{className:'group-name'}),
       ...group.rows.map(({row,index})=>FoldRow(row,{index,editing,dated:!shared,onAmount}))
     ],{className:'record-group snapshot-group'})),
-    ReviewActions({editing,disabled,onSave,onEdit,onDiscard})
+    // One review in two parts keeps one row of actions, under the second.
+    actions?ReviewActions({editing,disabled,onSave,onEdit,onDiscard}):null
   ]);
 }
 
@@ -152,6 +154,19 @@ export function CapitalReview({rows=[],notes=[],portfolios=[],editing=false,disa
     ...rows.map((row,index)=>CapitalRow(row,{index,editing,portfolios,onField})),
     ...notes.map(note=>Note(note)),
     ReviewActions({editing,disabled,onSave,onEdit,onDiscard})
+  ]);
+}
+// What the K-1s came to: each investment, whose it is, and a line per year.
+export function YearReview({rows=[],notes=[],disabled=false,onSave,onDiscard}){
+  const groups=new Map();
+  for(const row of rows)groups.set(row.holding,[...(groups.get(row.holding)||[]),row]);
+  return Stack([
+    ...[...groups.values()].map(years=>Stack([
+      Strong(years[0].name),Label(years[0].portfolioName,{className:'snapshot-meta'}),
+      YearLines({currency:years[0].currency,rows:years.map(row=>({...row,label:String(row.year)}))})
+    ],{className:'year-review'})),
+    ...notes.map(note=>Note(note)),
+    rows.length?ReviewActions({disabled,onSave,onDiscard}):null
   ]);
 }
 function CapitalRow(row,{index,editing,portfolios,onField}){
@@ -298,14 +313,14 @@ export function PageSource({text='',shape=null,trimmed=0},clipboard=globalThis.n
   });
   return copy;
 }
-export function PagePanel({site,rows=[],editing=false,disabled=false,source=null,onRead,onSave,onEdit,onDiscard,onAmount}){
+export function PagePanel({site,rows=[],editing=false,disabled=false,source=null,actions=true,onRead,onSave,onEdit,onDiscard,onAmount}){
   const read=Button(site?`Read my ${site.label} accounts`:'Read the accounts on this page',{id:'finance-page-read',variant:'primary',size:'compact',disabled});
   read.addEventListener('click',onRead);
   // The evidence is for a reading that came back empty. One that worked has
   // its figures on the screen, and a copy button beside Save is noise.
   const copy=source&&!rows.length?PageSource(source):null;
   return Stack([
-    rows.length?FoldReview({rows,editing,disabled,onSave,onEdit,onDiscard,onAmount}):
+    rows.length?FoldReview({rows,editing,disabled,actions,onSave,onEdit,onDiscard,onAmount}):
       // The button says what it does and the heading says which page. A
       // sentence underneath repeating both is a paragraph nobody reads twice.
       ActionGroup([read,copy].filter(Boolean),{compact:true})
@@ -358,8 +373,10 @@ export function FinanceView({layout='page'}={}){
           // offline, or a reading that failed — and it is gone once the file
           // has been read: offering to read what was already read is what the
           // old "Read this" did, under the figures it had read.
-          ActionGroup([Button('Read',{id:'finance-read',variant:'primary',size:'compact'})],{compact:true,id:'finance-read-actions',hidden:true}),
+          ActionGroup([Button('Read',{id:'finance-read',variant:'primary',size:'compact',hidden:true}),
+            Button('Read K-1s',{id:'finance-k1-read',variant:'secondary',size:'compact',hidden:true})],{compact:true,id:'finance-read-actions',hidden:true}),
           Notice('',{id:'finance-intake-status',role:'status'}),
+          Stack([],{id:'finance-k1-drafts'}),
           Stack([],{id:'finance-drafts'}),
           Stack([],{id:'finance-capital-drafts'}),
           // Three records, one errand. A figure is a class and an amount; a
