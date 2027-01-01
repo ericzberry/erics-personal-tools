@@ -1,6 +1,6 @@
 import {usableCatalogs,usableRewards,cancelledCard,cardDigits} from './card-data.js';
 import {offerExpired} from './purchase-data.js';
-import {RewardsView,RewardGroup,CardBenefits,BalancePanel,readingSummary,OpportunityRow,PerkRow,PerkTotal,PointsRow,ValuationForm,REWARDS_VIEWS} from './components/rewards.js';
+import {RewardsView,RewardGroup,CardBenefits,BalancePanel,readingSummary,OpportunityRow,PerkRow,PerkTotal,PointsRow,ValuationForm,SavedTotal,UseRow,CardValueRow,FeeForm,REWARDS_VIEWS} from './components/rewards.js';
 import {CardMatches} from './components/cards.js';
 import {RecordRow,RecordGroup,Button,RowAction,RowLink,EDIT_GLYPH,DELETE_GLYPH,DONE_GLYPH,HIDE_GLYPH,SHOW_GLYPH,OPEN_GLYPH,Note,Link,Stack,ActionGroup,MaskedValue,Option,FormField,setStatus} from './components/ui.js';
 import {validateReward,luhnValid,parseCardBenefits,unheldBenefits,CADENCE_LABELS} from './rewards-data.js';
@@ -12,10 +12,11 @@ import {parseRateReading,matchRates,rateCards,rateCardRecord} from './rate-data.
 import {loyaltySitePrograms,loyaltyProgramById,loyaltyProgramNamed} from './loyalty-sites.js';
 import {institutionNamed} from './account-sites.js';
 import {aiConnections} from './ai-connection.js';
-import {matchAccount,cardAccounts,accountCoverage,coverageLine,walletGaps,applyBindings,bindingFor} from './wallet-data.js';
+import {matchAccount,cardAccounts,accountCoverage,coverageLine,walletGaps,applyBindings,bindingFor,validateWalletRecord} from './wallet-data.js';
 import {rewardOpportunities,resolutionFor} from './reward-opportunities.js';
 import {perkCatalog,perkGroups,groupSummary,freeMoney,perkSubjects,perkDue} from './perk-data.js';
 import {formatAmount} from './credit-data.js';
+import {cardValue,useNow,creditUse,sameUse,useKey} from './card-value.js';
 import {pointsAccounts,valuationFor} from './points-data.js';
 const fields=['kind','name','source','card','value','due','cadence','state','url','notes'];
 // A revealed number returns to its masked form on its own, so an unattended
@@ -62,7 +63,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
   // and For you can lean on them.
   let site=null,balances=null,credits=null,rates=null,benefits=null,held=[];
   // The wallet's own records: bindings, resolutions, valuations, goals.
-  let records=[],expanded=false,valuing='';
+  let records=[],expanded=false,valuing='',allUses=false,pricing='';
   let vaultBusy=false,vaultMessage='',vaultOpen=false,clearSecret=false,revealTimer=null,syncFailed=false;
   let perkDocuments=[],looking='',perksSearched=false;
   let found=[],connectionsFor='';
@@ -245,7 +246,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     // is nothing on offer to browse, so the drawer is not there at all.
     const catalogsLive=programs?usableCatalogs(catalogs,entries).filter(catalog=>catalog?.offers?.length):[];
     $('programs-browse').hidden=!catalogsLive.length;
-    renderForYou();renderPerks();
+    renderNow();renderForYou();renderPerks();
     if(!catalogsLive.length){$('programs-list').replaceChildren();$('programs-filter').replaceChildren();categorySignature='';return;}
     syncCategories([...new Set(catalogsLive.flatMap(catalogCategories))].sort((a,b)=>a.localeCompare(b)));
     const query=$('programs-search').value;
@@ -288,6 +289,40 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
             open:group.open,
             children:group.offers.map(offer=>offerRow(catalog,offer,group.label))})])
     ].filter(Boolean)):[Note('No matching offers.')]));
+  }
+  // The first screen: what this year has come to, what to use soonest, and
+  // whether each card is paying for itself. All of it is worked out from saved
+  // records (`card-value.js`); this only draws it.
+  const USE_COUNT=5;
+  function renderNow(){
+    const value=loaded?cardValue({entries,cards:held,documents:perkDocuments,records}):{cards:[]};
+    const uses=loaded?useNow({entries,documents:perkDocuments,catalogs,records}):[];
+    tabs.show('now',scope!=='memberships'&&value.cards.length>0);
+    $('now-saved').replaceChildren(...(value.cards.length?SavedTotal(value):[]));
+    $('now-use-group').hidden=!uses.length;
+    $('now-use').replaceChildren(...(allUses?uses:uses.slice(0,USE_COUNT)).map(row=>UseRow(row,{actions:wallet
+      ?[rowAction(HIDE_GLYPH,`Not useful: ${row.name}`,async()=>{if(await saveRecord(resolutionFor(row,'not_useful')))renderNow();})]:[]})));
+    $('now-use-actions').replaceChildren(...(uses.length>USE_COUNT
+      ?[action(allUses?'Fewer':`More to use (${uses.length-USE_COUNT})`,()=>{allUses=!allUses;renderNow();})]:[]));
+    $('now-cards-group').hidden=!value.cards.length;
+    $('now-cards').replaceChildren(...value.cards.map(row=>{
+      const close=()=>{pricing='';renderNow();};
+      return CardValueRow(row,{
+        actions:wallet?[rowAction(EDIT_GLYPH,`Set the annual fee for ${row.product}${row.hint?` ending ${row.hint}`:''}`,()=>{pricing=pricing===row.id?'':row.id;renderNow();})]:[],
+        extra:pricing===row.id?[FeeForm(row,{onCancel:close,onSave:async amount=>{
+          try{if(await saveRecord(validateWalletRecord({kind:'fee',key:row.id,amount})))close();}
+          catch(error){status(error.message,'error');}
+        }})]:[]});
+    }));
+    renderTabs();
+  }
+  // What a tracker says was used, kept before the reading writes over the
+  // figure it is measured from.
+  async function keepUse(row,entry,entryId,card){
+    if(!wallet)return;
+    const record=records.find(other=>other.kind==='use'&&other.key===useKey(entryId))||null;
+    const use=creditUse({entryId,card,entry,row,record});
+    if(use&&!sameUse(use,record))await saveRecord(use);
   }
   // What is worth doing, in one short ranked list. Every row is a rule over
   // saved records (`reward-opportunities.js`); this only draws it and keeps
@@ -342,7 +377,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
       catch{try{read=await perks.saved(token);}catch{/* The wallet's own entries still say what they give. */}}
     }
     if(token!==await credentials.get())return;
-    perkDocuments=read;renderPerks();
+    perkDocuments=read;renderNow();renderPerks();
   }
   // The Worker looks each product up on its own schedule. A card added today
   // is not made to wait for it: opening Perks asks for whatever is due, one
@@ -421,21 +456,20 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     renderTabs();
   }
   // Which tabs are in the row, and which one the tool opens on. A tab is
-  // there while it has something to answer; the first open of an established
-  // wallet lands on For you, and after that wherever the owner last was.
+  // there while it has something to answer; an established wallet opens on Now.
   function renderTabs(){
     const canPay=!!mountPay&&loaded&&(held.length>0||live().some(entry=>entry.kind==='card'));
     tabs.show('pay',canPay&&scope!=='memberships');
-    if(scope==='memberships'){tabs.show('foryou',false);tabs.show('perks',false);tabs.select('wallet');}
+    if(scope==='memberships'){tabs.show('now',false);tabs.show('foryou',false);tabs.show('perks',false);tabs.select('wallet');}
     const heading=root.closest('#rewards-tool')?.querySelector('h1')||root.querySelector('h1');if(heading)heading.textContent=scope==='memberships'?'Memberships':scope==='cards'?'Cards & benefits':'Rewards & benefits';
   }
   // Decided once, after the first full load — the wallet, the cards and the
   // catalogues — because which tabs there are is not known before then. It
-  // opens on Best card whenever there is a card: which card to use is the
-  // question the tool is opened for, so it is never behind a remembered tab.
+  // opens on Now whenever there is a card, so what to use and what the cards
+  // are giving back are never behind a remembered tab.
   function settleView(){
     if(!loaded||chosenView)return;
-    const wanted=[requestedView,'pay','wallet'].find(key=>REWARDS_VIEWS.includes(key)&&!$(`rewards-tabs-${key}-tab`).hidden);
+    const wanted=[requestedView,'now','pay','wallet'].find(key=>REWARDS_VIEWS.includes(key)&&!$(`rewards-tabs-${key}-tab`).hidden);
     if(wanted){chosenView=true;tabs.select(wanted);opened(wanted);narrow(wanted);}
   }
   // The Pay view's two tools are built the first time the view is opened,
@@ -592,6 +626,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     while(credits?.length){
       const [row]=credits,match=row.match;
       const entry=creditRecord(row,match,row.ambiguous?null:row.holder);
+      await keepUse(row,match,match?.id||entry.id,entry.card);
       if(!await save({...entry,id:match?.id||entry.id,revision:match?.revision??null})){renderBalances();balanceStatus($('rewards-status').textContent,'error');return;}
       await keepChoice(row);
       credits=credits.slice(1);tracked++;
@@ -685,6 +720,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
             if(!row.match||row.confidence==='low'){unmatched++;continue;}
             if(signal.aborted||token!==await credentials.get())return;
             const kept=entries.find(entry=>entry.id===row.match.id);
+            if(kept)await keepUse(row,kept,kept.id,kept.card);
             if(kept&&await save({...creditRecord(row,kept,holder),id:kept.id,revision:kept.revision??null}))credited++;
           }
         }});
@@ -857,7 +893,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     $('wallet-actions').replaceChildren();
     $('rewards-connection').replaceChildren(...(loaded?updateAction():[connectAction()]));
     for(const node of $('balance-panel').querySelectorAll('button'))node.disabled=busy||!loaded;
-    renderCoverage();renderPoints();renderForYou();renderPerks();
+    renderCoverage();renderPoints();renderNow();renderForYou();renderPerks();
   }
   async function run(operation){if(busy)return false;busy=true;const current=++generation;render();try{const token=await credentials.get();if(!token)throw Error('Open Settings to connect this device.');if(activeToken&&activeToken!==token){clear();throw Error('Connection changed. This wallet is reloading for the new connection.');}activeToken=token;const result=await operation(token);if(current!==generation)return false;entries=result.records;loaded=true;syncFailed=false;status(result.syncMessage||'','alert');return true;}catch(error){if(current!==generation)return false;syncFailed=true;status(error.message,'error');setStatus($('reward-form-status'),error.message,'error');return false;}finally{busy=false;render();renderVault();}}
   async function save(entry,method='PUT'){
@@ -876,7 +912,7 @@ export function mountRewards(root,{credentials,offline,remote=null,programs=null
     await connectionList();await Promise.all([loadPrograms(),loadPerks()]);
     settleView();
   }
-  function clear(){updating?.abort();generation++;entries=[];editing=null;loaded=false;activeToken='';connectionsFor='';found=[];catalogs=[];perkDocuments=[];balances=null;credits=null;rates=null;benefits=null;held=[];records=[];expanded=false;valuing='';chosenView=false;connections.forget();forget();vault.lock();clearForm();discardFound();status('Open Settings to connect this device.');payTool?.clear?.();ratesTool?.clear?.();render();renderVault();renderPrograms();renderBalances();tabs.select('wallet');}
+  function clear(){updating?.abort();generation++;entries=[];editing=null;loaded=false;activeToken='';connectionsFor='';found=[];catalogs=[];perkDocuments=[];balances=null;credits=null;rates=null;benefits=null;held=[];records=[];expanded=false;valuing='';allUses=false;pricing='';chosenView=false;connections.forget();forget();vault.lock();clearForm();discardFound();status('Open Settings to connect this device.');payTool?.clear?.();ratesTool?.clear?.();render();renderVault();renderPrograms();renderBalances();tabs.select('wallet');}
   // Whether a connection exists at all is the only thing worth saying, and it
   // is checked once per connected device rather than on every automatic sync.
   async function connectionList(){

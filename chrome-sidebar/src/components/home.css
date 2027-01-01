@@ -59,6 +59,12 @@
    many there are. */
 .perk-list{margin-top:10px;}
 .perk-total:not(:empty){margin-top:14px;}
-:is(.perk-list,.search-results) .record-name{padding-block:6px;line-height:1.4;}
+/* The year so far is the reading this screen opens on (UI-49), and the groups
+   under it stand clear of it and of each other. */
+.now-saved:not(:empty){margin-top:14px;}
+.now-saved > strong{display:block;font:500 24px/1.15 Georgia,serif;letter-spacing:-.3px;}
+.now-saved > strong + *{margin-top:4px;}
+.tabs [role=tabpanel] > .settings-group.now-group{margin-top:22px;}
+:is(.perk-list,.search-results,.now-group) .record-name{padding-block:6px;line-height:1.4;}
 .perk-list .record-name{font-weight:500;}
 .search-results:not([hidden]){display:grid;gap:16px;padding-top:4px;}

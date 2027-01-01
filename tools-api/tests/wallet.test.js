@@ -16,8 +16,8 @@ test('wallet records are validated, encrypted and revisioned like every other re
     const call=(path='',method='GET',value,auth=token)=>mf.dispatchFetch(`http://localhost/v1/wallet${path}`,{method,headers:{Authorization:`Bearer ${auth}`,'Content-Type':'application/json'},body:value?JSON.stringify(value):undefined});
     assert.equal((await call('/capabilities','GET',undefined,'wrong')).status,401);
     const capabilities=await (await call('/capabilities')).json();
-    assert.equal(capabilities.schemaVersion,2);
-    assert.deepEqual(capabilities.kinds,['binding','resolution','valuation','goal']);
+    assert.equal(capabilities.schemaVersion,3);
+    assert.deepEqual(capabilities.kinds,['binding','resolution','valuation','goal','fee','use']);
     const id='11111111-1111-4111-8111-111111111111',account='22222222-2222-4222-8222-222222222222';
     const saved=await (await call(`/${id}`,'PUT',{kind:'binding',adapter:'amex',key:'platinum card',accountId:account,label:'Platinum',revision:null})).json();
     assert.ok(saved.record.revision);

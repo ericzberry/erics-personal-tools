@@ -71,3 +71,11 @@ test('a price search keeps only prices from pages it opened and sends no saved p
   await assert.rejects(researchPurchase(connection,{purchase:'thing'},reply({options},[],[])),error=>error.status===502&&/No current price/.test(error.message));
   await assert.rejects(researchPurchase(connection,{purchase:''},reply({})),error=>error.status===400);
 });
+test('a card’s annual fee is read with its perks, and a lookup that does not find it keeps the last one',async()=>{
+  const {env}=await setup(),start=new Date('2026-12-01T00:00:00Z'),later=new Date(+start+8*86400000),sent=[];
+  const first=await lookUpNext(env,{now:start,fetcher:reply({...found(['Alpha']),fee:95},sent)});
+  assert.equal(first.record.fee,95);assert.match(sent[0],/fee is the yearly fee/);
+  assert.equal((await lookUpNext(env,{now:later,fetcher:reply({...found(['Alpha']),fee:null})})).record.fee,95);
+  const {env:other}=await setup();
+  assert.equal((await lookUpNext(other,{fetcher:reply(found(['Alpha']))})).record.fee,null,'not stated is not free');
+});

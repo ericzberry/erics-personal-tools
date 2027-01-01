@@ -102,6 +102,12 @@ export function mergePerks(previous=[],next=[]){
   return {perks,added};
 }
 
+// A card's annual fee as its issuer's page states it. Nothing read is null,
+// which is not a card that costs nothing.
+export const publishedFee=value=>{
+  const fee=value===null||value===undefined||value===''?NaN:Number(value);
+  return Number.isFinite(fee)&&fee>=0&&fee<1e5?fee:null;
+};
 // What there is to look up: each card product the wallet holds, once however
 // many accounts of it there are, and each membership that is not a card's own.
 // Only the product's name goes anywhere — never the digits that say whose.
@@ -122,7 +128,8 @@ export function perkSubjects(entries=[]){
 export function perkDue(subject,doc,now=Date.now()){
   if(!doc||key(doc.subject)!==key(subject.name))return true;
   if(now-Date.parse(doc.attemptedAt||0)<PERK_RETRY_HOURS*3600000)return false;
-  return !doc.checkedAt||now-Date.parse(doc.checkedAt)>=PERK_FRESH_DAYS*DAY;
+  // A card looked up before fees were asked for is looked up once more.
+  return !doc.checkedAt||(subject.kind==='card'&&doc.fee===undefined)||now-Date.parse(doc.checkedAt)>=PERK_FRESH_DAYS*DAY;
 }
 
 const EVERY={monthly:'a month',quarterly:'every quarter',semiannual:'twice a year',annual:'a year'};

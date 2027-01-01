@@ -20,6 +20,12 @@ export function resetDate(cadence,now=new Date()){
   const end=new Date(now.getFullYear(),Math.floor(now.getMonth()/months)*months+months,0);
   return `${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;
 }
+// When the period a recurring credit is in now began, and 0 for one with no
+// period. A tracker read before then described the period before.
+export function periodStart(cadence,now=new Date()){
+  const months=MONTHS[cadence];
+  return months?new Date(now.getFullYear(),Math.floor(now.getMonth()/months)*months,1).getTime():0;
+}
 // `remaining` is what is left of a recurring credit in the period it is in now,
 // read off the issuer's own tracker. It is money as the page states it and
 // empty on everything else, including every entry saved before a tracker was

@@ -98,6 +98,11 @@ const recordStore = list => {
     return {record: value, records: [...saved]};
   }, async saved() {return [...saved];}, async resolve() {return {records: [...saved]};}};
 };
+// A year under way for that wallet: one card's trackers read and its fee known,
+// the other's fee known and nothing read, and a card whose fee is not.
+const YEAR = new Date().getFullYear();
+const USES = [{id: '71111111-1111-4111-8111-111111111111', revision: 'u1', kind: 'use', key: `63333333-3333-4333-8333-333333333333:${YEAR}`, card: P1, seen: 37.5, uses: {'01': 37.5}}];
+const LOOKUPS = [{id: P1, subject: 'Synthetic Platinum Card', kind: 'card', fee: 695, perks: [], checkedAt: new Date().toISOString(), attemptedAt: new Date().toISOString()}];
 const STATES = [
   ['An established wallet: For you, coverage, Pay and Points', ESTABLISHED, [CATALOG], TERMS],
   ['Wallet and a program’s offers', WALLET, [CATALOG]],
@@ -114,9 +119,10 @@ for (const [label, entries, catalogs, terms = []] of STATES) {
   const panel = document.createElement('main');
   panel.className = 'travel-wallet';
   root.append(heading, panel);
-  const cards = recordStore(terms), wallet = recordStore([]), offline = store(entries);
+  const year = entries === ESTABLISHED;
+  const cards = recordStore(terms), wallet = recordStore(year ? USES : []), offline = store(entries);
   const remote = async (token, path) => path === '/v1/ai-connections' ? {connections: []} : {};
-  const tool = mountRewards(panel, {credentials, offline, programs: store(catalogs), cards, wallet, remote,
+  const tool = mountRewards(panel, {credentials, offline, programs: store(catalogs), perks: recordStore(year ? LOOKUPS : []), cards, wallet, remote,
     // Runs at a readable pace and ends the way a real run can.
     updateCards: async ({onProgress, signal}) => {
       for (let i = 1; i <= 9 && !signal.aborted; i++) {onProgress(`Adding offers to Synthetic Platinum Card · ${i} of 9`); await new Promise(done => setTimeout(done, 1000));}

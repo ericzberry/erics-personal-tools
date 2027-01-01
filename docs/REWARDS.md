@@ -3,11 +3,12 @@
 Choose **Rewards & benefits** from Tools in the extension or the unlocked mobile
 app. It is the one place for everything a card, airline or membership gives you
 that is not money in an account: points balances, statement credits, program
-access, the deadlines attached to them, and what to pay with. It answers four
+access, the deadlines attached to them, and what to pay with. It answers these
 questions, one tab each, through the shared `Tabs`:
 
 | View | Question | What is under it |
 | --- | --- | --- |
+| **Now** | What should I use, and are my cards paying for themselves? | Credits used this year, **Use now**, then each card's fee against what it gave back |
 | **Buying** | Where do I buy it, and with which card? | **Find best price** and **Pick a card**;  then **By category**, the card to use for each kind of spending; then **Card rates** |
 | **Perks** | What do my cards and memberships give me? | One sentence per perk, then **Browse offers** |
 | **To do** | What is worth doing? | A short ranked list of opportunities |
@@ -15,13 +16,38 @@ questions, one tab each, through the shared `Tabs`:
 | **Points** | What can my points do? | Each balance, what earns into it, and what a point is worth to you |
 
 A tab is in the row only while it has something to answer. A new wallet opens on
-Wallet alone; Buying and Perks arrive once any card is known, from the wallet or from
+Wallet alone; Now, Buying and Perks arrive once any card is known, from the wallet or from
 Card rates; Points once a balance has a figure; For you once there is something
-to do or a catalogue to browse. Rewards always opens on Buying when it is
-there, and on Wallet otherwise — which card to use is the question the tool is
-opened for, so it is never behind a remembered tab. The view's key is still
+to do or a catalogue to browse. Rewards always opens on Now when it is
+there, and on Wallet otherwise, never on a remembered tab. Buying's key is still
 `pay`, so `rewards.html?view=pay` and the `cards` and `advisor` aliases land on
 it.
+
+### Now
+
+[`card-value.js`](../chrome-sidebar/src/card-value.js) works all of it out from
+saved records; the screen only draws it.
+
+- **The year so far** is card credits used in this calendar year, and nothing
+  else: cash back, points and card offers are not in it. Nothing in the wallet
+  kept that before 0.6.308, so it counts from the first tracker read after it.
+  Until then it says *Not read yet*, and while some cards are unread it says how
+  many were.
+- Each tracker reading, from **Update cards** or a page saved by hand, leaves one
+  `use` record per credit per year in `/v1/wallet`: what was used in each period,
+  by the month the period began. A second reading in a period replaces the first.
+- A yearly credit may reset on the card's anniversary, so money spent last
+  autumn can still be on its tracker in January. It counts only what changed
+  since the last reading, which can understate a credit spent in full twice.
+- **Use now** lists credits with money in them, the soonest to reset first, and
+  offers already on a card that end within 14 days. A reading from before the
+  period began is about the last one, so the credit shows its full allowance
+  again even if it was marked used.
+- **Cards** sets each open card's annual fee against its own credits used this
+  year. The fee comes from the weekly perks lookup (`fee` on the perk document;
+  a card looked up before it was asked for is looked up once more), or from the
+  owner, kept as a `fee` record for that one account. A fee not found is *not
+  read*, never zero.
 
 ### By category
 

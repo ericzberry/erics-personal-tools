@@ -2,14 +2,15 @@ import * as UI from './ui.js';
 import {CADENCE_LABELS} from '../rewards-data.js';
 import {programName} from '../balance-data.js';
 import {formatRate} from '../rate-data.js';
+import {formatAmount} from '../credit-data.js';
 const {Stack,Note,Notice,Button,ActionGroup,Disclosure,ToolTitle,Section,Strong,Link,Label,Tabs,FormField,Option}=UI;
 const CADENCE_OPTIONS=[{text:'Does not reset',value:''},...Object.entries(CADENCE_LABELS).map(([value,text])=>({text,value}))];
-// The five questions the wallet answers, one tab each, in the order they are
-// asked: what to pay with, everything it gives, what is worth doing, what is held, what to pay with, what the points
+// The questions the wallet answers, one tab each, in the order they are
+// asked: what to use today and whether the cards are paying, what to pay with, everything it gives, what is worth doing, what is held, what to pay with, what the points
 // can do. A tab is in the row only while it has something to answer — a new
 // wallet opens on Wallet alone — and the row's label is the heading for what
 // is under it, so nothing inside repeats it.
-export const REWARDS_VIEWS=Object.freeze(['pay','perks','foryou','wallet','points']);
+export const REWARDS_VIEWS=Object.freeze(['now','pay','perks','foryou','wallet','points']);
 export function RewardsView(){
   const field=(key,label,kind='text',options,placeholder)=>UI.FormField({id:`reward-${key}`,label,kind,options,placeholder});
   return Stack([ToolTitle('Rewards & benefits',{actionsId:'rewards-connection',statusId:'rewards-status'}),
@@ -17,6 +18,12 @@ export function RewardsView(){
     // which every sync in the meantime clears.
     Notice('',{id:'rewards-update-status'}),
     Tabs({id:'rewards-tabs',label:'Rewards',items:[
+      // The screen the tool opens on: the year so far in one figure, the
+      // credits to use soonest, and each card's fee against what it gave back.
+      {key:'now',label:'Now',hidden:true,content:[
+        Stack([],{id:'now-saved',className:'now-saved'}),
+        UI.SettingsGroup({title:'Use now',level:2,id:'now-use-group',className:'settings-group now-group',children:[Stack([],{id:'now-use'}),ActionGroup([],{id:'now-use-actions',compact:true})]}),
+        UI.SettingsGroup({title:'Cards',level:2,id:'now-cards-group',className:'settings-group now-group',children:[Stack([],{id:'now-cards'})]})]},
       // Where to buy and which card to use: the best card for each kind of spending, then one
       // purchase and one answer, with the card terms it rests on behind one
       // closed line. It leads the row because it is the question the tool is
@@ -283,6 +290,31 @@ export function PerkRow(perk){
   return UI.RecordRow({title:perk.sentence,
     detail:[perk.isNew?'New':'',perk.source,perk.condition||'',perk.used?'used':perk.left?`${perk.left} left`:'',perk.enroll?(perk.kind==='offer'?'add to card first':'enroll first'):'',perk.used?'':ends].filter(Boolean).join(' · '),
     actions:perk.url?[UI.RowLink(UI.OPEN_GLYPH,`Open the page for ${perk.name}`,perk.url)]:[]});
+}
+// The year so far. A figure from some of the cards says how many of them it
+// was read from, and a year with no reading in it says so in words (UI-52).
+export const SavedTotal=({year,saved,read,tracked})=>[Strong(saved===null?'Not read yet':formatAmount(saved)),
+  Note([`Card credits used in ${year}`,saved!==null&&read<tracked?`${read} of ${tracked} cards read`:''].filter(Boolean).join(' · '))];
+// One thing to use: what it is, what is in it, whose it is, when it goes.
+export function UseRow(row,{actions=[]}={}){
+  const ends=row.ends?`${row.cadence?'resets after':'ends'} ${dayLabel(row.ends)}`:'';
+  return UI.RecordRow({title:row.kind==='offer'?row.sentence:row.name,figure:row.figure,
+    detail:[[row.source,row.hint?`•••• ${row.hint}`:''].filter(Boolean).join(' '),row.enroll?'enroll first':'',ends].filter(Boolean).join(' · '),
+    actions:[...(row.url?[UI.RowLink(UI.OPEN_GLYPH,`Open the page for ${row.name}`,row.url)]:[]),...actions]});
+}
+// A card's fee against what it gave back this year.
+export function CardValueRow(row,{actions=[],extra=[]}={}){
+  const fee=row.fee===null?'Annual fee not read':row.fee===0?'No annual fee':`${formatAmount(row.fee)} annual fee`;
+  const against=row.fee&&row.used!==null?(row.left?`${formatAmount(row.left)} to go`:'covered'):'';
+  return UI.RecordRow({title:row.product,figure:row.used===null?'':`${formatAmount(row.used)} back`,
+    detail:[row.hint?`•••• ${row.hint}`:'',fee,against,row.used===null&&row.tracked?'credits not read this year':'',row.allowance?`${formatAmount(row.allowance)} a year in credits`:''].filter(Boolean).join(' · '),actions,extra});
+}
+export function FeeForm(row,{onSave,onCancel}){
+  const field=FormField({id:`card-fee-${row.id}`,label:'Annual fee',kind:'money',placeholder:'0.00'});
+  if(row.fee!==null)field.querySelector('input').value=String(row.fee);
+  const save=Button('Save fee',{variant:'primary',size:'compact'}),cancel=Button('Cancel',{variant:'secondary',size:'compact'});
+  save.addEventListener('click',()=>onSave(field.querySelector('input').value));cancel.addEventListener('click',onCancel);
+  return Stack([field,ActionGroup([save,cancel],{compact:true})],{className:'form-stack'});
 }
 // The one figure the list adds up to, with what kind of figure it is (UI-52).
 export const PerkTotal=total=>[UI.Heading(`${total} a year`,3),Note('In card credits, if you use them all')];

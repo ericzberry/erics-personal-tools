@@ -48,7 +48,7 @@ See [navigation](NAVIGATION.md) for destination ownership and compatibility.
 | `people.html` | `src/people-page.js` | Shared family, year-based ages and named places |
 | `trips.html` | `src/trips-page.js` | Travel planning: saved hotel/flight requests, evidence and provider sign-in checkpoints |
 | `travel.html` | `src/travel-page.js` | Travel wallet browse/editor tab |
-| `rewards.html` | `src/rewards.js` | Rewards & benefits: Best card, For you, Wallet and Points in one tool; `?view=pay` opens on a view |
+| `rewards.html` | `src/rewards.js` | Rewards & benefits: Now, Buying, Perks, To do, Wallet and Points in one tool; `?view=pay` opens on a view |
 | `cards.html` | `src/cards-page.js` | Alias: sends its reader to `rewards.html?view=pay` (Best card is the Best card view's **Card rates**) |
 | `advisor.html` | `src/advisor-page.js` | Alias: sends its reader to `rewards.html?view=pay` (the purchase advisor is the Best card view) |
 | `finance.html` | `src/finance-page.js` | The ledger's own page (passkey-gated): the figure and its quarterly line, allocation (each class opens to its figures), entities, private positions, houses, institutions, and the sources every total rests on — what the panel's **Open details** brings to the front. The panel mounts the same controller with `layout:'panel'`: net worth, liquidity, each entity's total, and the ways a figure gets in |
@@ -166,7 +166,7 @@ See `src/components/README.md` and `chrome-sidebar/AGENTS.md`.
   issuer prints beside it, and `walletCards` — the cards the Rewards wallet
   already says the owner holds, matched against the cards saved here),
   `rewards-data.js`/`rewards-offline.js`,
-  `rewards-sync.js`, `wallet-data.js`/`wallet-offline.js` (one identity per
+  `rewards-sync.js`, `card-value.js` (what to use now, credits used this year, each fee against them), `wallet-data.js`/`wallet-offline.js` (one identity per
   thing in the wallet: `cardAccounts` — a product is not an account, two
   accounts of one product share its terms and are told apart by their digits —
   `matchAccount` and `applyBindings` for which account a page's card name is,

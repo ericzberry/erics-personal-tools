@@ -13,7 +13,7 @@ import {STORES} from './store-directory.js';
 import {compareCards, usableCardRates, usableCatalogs, usableRewards, walletCards, rewardRules, cardDigits, cardProductName, matchCard, key} from './card-data.js';
 import {offerTerms, offerExpired, offerExpiry, openCaps, tied} from './purchase-data.js';
 import {perkList, perkArea} from './perk-data.js';
-import {rewardWorth, resetDate, CADENCE_LABELS} from './rewards-data.js';
+import {rewardWorth, resetDate, CADENCE_LABELS, periodStart} from './rewards-data.js';
 import {formatAmount} from './credit-data.js';
 
 // A few lines above whatever tool is open; more would be a second tool.
@@ -79,10 +79,6 @@ const applies = (condition, store) => {
   return !asked.length || asked.includes(store.kind);
 };
 const parsed = card => {try {return rewardRules(card.rules || '[]');} catch {return [];}};
-const periodStart = (cadence, now) => {
-  const months = {monthly: 1, quarterly: 3, semiannual: 6, annual: 12}[cadence];
-  return months ? new Date(now.getFullYear(), Math.floor(now.getMonth() / months) * months, 1).getTime() : 0;
-};
 const shortDate = value => {const [, month, day] = value.split('-').map(Number); return `${month}/${day}`;};
 
 export function storeAlert({url = '', cards = [], wallet = [], catalogs = [], documents = [], now = new Date()} = {}) {

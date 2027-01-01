@@ -10,7 +10,8 @@
 // that tells them apart — plus the small typed records the wallet keeps about
 // itself: which page name is which account, what a currency is worth to the
 // owner, which opportunity was dismissed, and what the owner is saving points
-// for. Those records live in `/v1/wallet` through `wallet-offline.js`; this
+// for, a card's annual fee where the owner set it, and what was used of each
+// credit this year. Those records live in `/v1/wallet` through `wallet-offline.js`; this
 // file validates them for the device and the Worker alike.
 //
 // Nothing here writes. The projections read the stores the tools already keep
@@ -20,10 +21,10 @@ import {walletCards,cardDigits,key,matchCard,cardWords} from './card-data.js';
 import {LOYALTY_PROGRAMS,loyaltyProgramNamed} from './loyalty-sites.js';
 import {rewardWorth,calendarDate} from './rewards-data.js';
 
-export const WALLET_SCHEMA=2;
+export const WALLET_SCHEMA=3;
 // The kinds of record the wallet keeps about itself, each keyed by what it is
 // about so a second record for the same thing replaces the first.
-export const WALLET_RECORD_KINDS=Object.freeze(['binding','resolution','valuation','goal']);
+export const WALLET_RECORD_KINDS=Object.freeze(['binding','resolution','valuation','goal','fee','use']);
 export const RESOLUTIONS=Object.freeze(['done','not_useful','remind','waiting','check']);
 export const RESOLUTION_LABELS={done:'Done',not_useful:'Not useful to me',remind:'Remind me on…',waiting:'Waiting for credit',check:'Check later'};
 const UUID=/^[a-f0-9-]{36}$/;
@@ -62,6 +63,23 @@ export function validateWalletRecord(input,previous={}){
     const asOf=text(get('asOf')??'',10,'the date');
     if(asOf&&!calendarDate(asOf))fail('Enter a valid date for the valuation.');
     return {...record,cents,source:text(get('source')??'',200,'where the value comes from'),asOf};
+  }
+  // A card's annual fee as the owner states it. Zero is a real answer.
+  if(kind==='fee'){
+    const given=get('amount'),amount=given===''||given===null||given===undefined?NaN:Number(given);
+    if(!Number.isFinite(amount)||amount<0||amount>=1e5)fail('Enter the annual fee in dollars, or 0.');
+    return {...record,amount};
+  }
+  // One credit, one year: what was used in each of its periods, by the month
+  // the period began, and what the tracker showed as used when last read.
+  if(kind==='use'){
+    if(!/^[a-f0-9-]{36}:\d{4}$/.test(record.key))fail('A use names a saved credit and a year.');
+    const card=text(get('card')??'',36,'the card');
+    if(card&&!UUID.test(card))fail('A use names a saved card.');
+    const figure=value=>{const amount=Number(value);if(!Number.isFinite(amount)||amount<0||amount>=1e6)fail('Check what was used of this credit.');return amount;};
+    const uses=get('uses');
+    if(!uses||typeof uses!=='object'||Array.isArray(uses)||!Object.keys(uses).every(month=>/^(0[1-9]|1[0-2])$/.test(month)))fail('Check what was used of this credit.');
+    return {...record,card,seen:figure(get('seen')??0),uses:Object.fromEntries(Object.keys(uses).sort().map(month=>[month,figure(uses[month])]))};
   }
   const by=text(get('by')??'',10,'the date');
   if(by&&!calendarDate(by))fail('Enter a valid target date.');
