@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {mountApp} from '../src/components/views.js';
-import {selectTool,showTool,showSettings,selectCapability} from '../src/navigation.js';
+import {selectTool,showTool,showSettings,selectCapability,onNavigate} from '../src/navigation.js';
 import {APP_AREAS} from '../src/capabilities.js';
 const setup=()=>{const {document}=parseHTML('<html><body><main id="app"></main></body></html>');globalThis.document=document;mountApp(document.getElementById('app'));return document;};
 test('manual selection survives context changes and settings',()=>{
@@ -37,4 +37,16 @@ test('area switching preserves forms and returns a shared panel to its own tab',
   selectCapability('rewards',{area:'info'});assert.equal(doc.getElementById('current-function').textContent,'Info');
   selectTool('rewards');assert.equal(doc.getElementById('current-function').textContent,'Money');
   assert.ok(doc.getElementById('area-money').contains(doc.getElementById('rewards-tool')));
+});
+test('the tab being reported again is not an arrival, so Today does not read its records again',()=>{
+  setup();selectTool('');showTool('gmail');
+  const heard=[],stop=onNavigate(capability=>heard.push(capability));
+  for(let poll=0;poll<5;poll++)showTool('home');
+  assert.deepEqual(heard,['home']);
+  showSettings(true);for(let poll=0;poll<3;poll++)showTool('home');showSettings(false);
+  assert.deepEqual(heard,['home','settings','home']);
+  // Choosing Today again is asking for it again; the polls that follow are not.
+  selectTool('home');for(let poll=0;poll<3;poll++)showTool('finance');
+  assert.deepEqual(heard,['home','settings','home','home']);
+  stop();
 });

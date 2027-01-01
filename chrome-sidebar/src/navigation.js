@@ -4,13 +4,17 @@ import {AUTO_CAPABILITY,HOME_CAPABILITY,capabilities,CAPABILITY_ALIASES,APP_AREA
 const destinations=[HOME_CAPABILITY,...capabilities];
 let currentTool='home',selection=AUTO_CAPABILITY.id,settingsOpen=false;
 // Anyone who wants to know which tool is on screen now: the strip under the
-// header, which must not offer what the owner is already looking at.
+// header, which must not offer what the owner is already looking at, and the
+// tools that read their records again on arrival. They hear about an arrival or
+// a deliberate choice, never a repeat: the panel reports the tab beside it every
+// second and a half, and Today once read every record again on each report.
 const navigated=new Set();
+let announced='';
 export function onNavigate(listener){navigated.add(listener);return()=>navigated.delete(listener);}
 const $=id=>document.getElementById(id);
 let workspace=null,areaOverride='';
 const rootFor=id=>$(`${id==='documents'?'travel':id}-tool`);
-function render(){
+function render({chosen=false}={}){
   if(workspace?.ownerDocument!==document)workspace=null;
   if(!workspace&&$('app')){
     $('more-tool').replaceChildren(MoreView());
@@ -27,7 +31,10 @@ function render(){
     const node=$(`navigate-area-${item.id}`);
     if(!settingsOpen&&item.id===area.id)node?.setAttribute('aria-current','page');else node?.removeAttribute('aria-current');
   }
-  for(const listener of navigated)listener(activeCapability());
+  const capability=activeCapability();
+  if(!chosen&&capability===announced)return;
+  announced=capability;
+  for(const listener of navigated)listener(capability);
 }
 // The capability actually on screen: the chosen one, or in Automatic mode
 // whichever tool the tab is showing. The strip under the header reads this so
@@ -46,7 +53,7 @@ export function selectCapability(id,{area=''}={}){
   id=areaDestination(id);
   const alias=CAPABILITY_ALIASES[id];
   if(alias){requestedView=alias.view;id=alias.capability;}
-  selection=id;settingsOpen=false;closeNavigation();render();$('navigation-toggle').focus();
+  selection=id;settingsOpen=false;closeNavigation();render({chosen:true});$('navigation-toggle').focus();
 }
 export function showRewards(open){selectCapability(open?'rewards':AUTO_CAPABILITY.id);}
 const choose=id=>{selectCapability(id);import('./capability-links.js').then(async({openPanelTool})=>{const tool=await openPanelTool(id==='documents'?'travel':id);if(id==='travel'||id==='documents')tool?.setScope(id==='documents'?'documents':'memberships');});};

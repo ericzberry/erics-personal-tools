@@ -68,3 +68,7 @@ Checks: `chrome-sidebar/tests/navigation.test.js`, `info.test.js`,
 `attention-tools.test.js`, `tools-api/tests/capture.test.js`, and
 `mobile-app/tests/tool-navigation.test.js`. The normal mobile preview uses
 synthetic records and model responses; it makes no paid model calls.
+
+`onNavigate` listeners hear an arrival or a deliberate choice, never a repeat. The
+panel reports the browser tab beside it every second and a half, so a listener that
+reads records can do so directly without becoming a request per report.
