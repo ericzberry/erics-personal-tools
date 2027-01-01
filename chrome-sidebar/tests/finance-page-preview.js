@@ -13,7 +13,6 @@
 // houses) and `empty`. Ages are measured against a fixed day, so a state looks
 // the same whenever it is reviewed.
 import {mountFinance} from '../src/finance.js';
-import {CapabilityPicker} from '../src/components/capabilities.js';
 import {markRef,capitalRef,holdingRef,propertyRef,valuationRef,flowRef} from '../src/finance-data.js';
 
 const vault={idleMs:900000,available:()=>true,unlocked:()=>true,touch(){},lock(){},
@@ -128,7 +127,6 @@ const readZestimate=async(link,address)=>{
   await new Promise(resolve=>setTimeout(resolve,1200));
   return {value:2424000,address,url:link};
 };
-document.getElementById('finance-navigation').replaceChildren(CapabilityPicker());
 mountFinance(document.getElementById('finance-root'),{
   vault,credentials:{get:async()=>'synthetic-preview-token-at-least-32-characters'},
   remote:async()=>({connections:[]}),readZestimate,today:()=>TODAY,

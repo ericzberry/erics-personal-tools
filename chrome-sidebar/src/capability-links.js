@@ -1,4 +1,5 @@
 import {mountExtensionTravel} from './travel-page.js';
+import {CAPABILITIES} from './capabilities.js';
 let mounted=false,travelTool=null;
 // Settings shows the wallet's connection panel, so Settings mounts it too.
 export function mountTravelTool(){
@@ -114,16 +115,3 @@ export function openPanelTool(id){
   if(tool)opened.add(id);
   return tool;
 }
-
-// Standalone settings/data pages use the same data registry in the shared formatted picker.
-const {CAPABILITIES,APP_AREAS}=await import('./capabilities.js');
-const picker=document.getElementById('capability-picker');
-picker?.addEventListener('change',()=>{
-  const area=APP_AREAS.find(a=>`area-${a.id}`===picker.value);
-  const capability=area?{href:`sidepanel.html?area=${area.id}`}:CAPABILITIES.find(c=>c.id===picker.value);
-  if(capability){
-    if(globalThis.chrome?.tabs?.create&&location.protocol==='chrome-extension:')chrome.tabs.create({url:chrome.runtime.getURL(capability.href)});
-    else location.assign(capability.href);
-  }
-  picker.value='';
-});

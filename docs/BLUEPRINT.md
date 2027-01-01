@@ -35,6 +35,8 @@ panels with shared Tabs. `search-data.js`, `search.js` and `components/search.js
 the one search above every screen, over every store but Health. `info-data.js`, `info.js` and `components/info.js` provide
 the shared, passkey-gated metadata collection over existing stores; all four new
 modules ship in the mobile build and offline shell. No new record store or schema.
+Full pages share the sidebar in `site-navigation.js` and
+`components/site-navigation.{js,css}` (extension only), built from the same registry.
 See [navigation](NAVIGATION.md) for destination ownership and compatibility.
 
 ## chrome-sidebar/

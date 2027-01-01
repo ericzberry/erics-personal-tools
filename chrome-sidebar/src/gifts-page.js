@@ -3,7 +3,6 @@ import {giftsOffline} from './gifts-offline.js';
 import {mountCapture} from './capture.js';
 import {captureStores} from './capture-stores.js';
 import {cloudRequest,deviceCredentials} from './cloud-storage.js';
-import {CapabilityPicker} from './components/capabilities.js';
 const credentials=deviceCredentials();
 // A note typed here can still turn out to be a reminder; it goes where it
 // belongs and this tool refreshes only when it was an idea.
@@ -16,7 +15,5 @@ export function mountExtensionGifts(root,options={}){
 }
 const root=document.getElementById('gifts-root');
 if(root){
-  document.getElementById('gifts-navigation').replaceChildren(CapabilityPicker());
   mountExtensionGifts(root,{onSettings:()=>location.assign('settings.html')});
-  await import('./capability-links.js');
 }

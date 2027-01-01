@@ -1,4 +1,3 @@
-import {CapabilityPicker} from './capabilities.js';
 import * as UI from './ui.js';
 import {AI_PROVIDERS} from '../ai-providers.js';
 import {usageSummary,formatBytes} from '../quota-data.js';
@@ -119,9 +118,6 @@ export function AiTaskRow({task,label,automatic,chosen,options,onChange}) {
 export function AISettingsView() {
   const field=UI.FormField;
   return Stack([
-    Section([Stack([UI.Strong('eb',{className:'settings-monogram'}),UI.Strong('ericberry')],{className:'settings-brand'}),
-      Note('Personal settings'),CapabilityPicker(),Text('AI connections',{className:'settings-nav-current'})
-    ],{className:'settings-rail'}),
     Main([
       Stack([Stack([Heading('AI connections',1)]),
         Badge('Not connected',{id:'settings-connection-badge'})],{className:'settings-heading'}),

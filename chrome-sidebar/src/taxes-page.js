@@ -1,7 +1,6 @@
 import {mountTaxes} from './taxes.js';
 import {cloudRequest,cloudUpload,cloudDownload,CONNECTION_KEY} from './cloud-storage.js';
 import {dragOut} from './drag-out.js';
-import {CapabilityPicker} from './components/capabilities.js';
 const storage=globalThis.chrome?.storage?.local;
 const credentials={
   async get(){return storage?(await storage.get(CONNECTION_KEY))[CONNECTION_KEY]?.token||'':'';},
@@ -21,7 +20,5 @@ export function mountExtensionTaxes(root,{beside=false,...options}={}){
 }
 const root=document.getElementById('taxes-root');
 if(root){
-  document.getElementById('taxes-navigation').replaceChildren(CapabilityPicker());
   mountExtensionTaxes(root,{onSettings:()=>location.assign('settings.html')});
-  await import('./capability-links.js');
 }

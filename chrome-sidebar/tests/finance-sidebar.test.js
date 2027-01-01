@@ -168,7 +168,8 @@ test('the side panel loads the styles of every tool it mounts in place',()=>{
   // opening its page, so the panel has to carry the styles that page carries.
   for(const id of PANEL_CAPABILITIES){
     const page=`${id}.html`;
-    for(const sheet of stylesheets(page))
+    // The full pages' sidebar is the one sheet the panel has no use for.
+    for(const sheet of stylesheets(page))if(sheet!=='site-navigation.css')
       assert.ok(panel.has(sheet),`sidepanel.html is missing ${sheet}, which ${page} loads`);
   }
 });

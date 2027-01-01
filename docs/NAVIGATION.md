@@ -23,8 +23,14 @@ The menu does not expose each data store as a separate destination.
 `components/areas.js` composes the existing shared Tabs with actual panel nodes,
 so switching areas preserves unsaved forms. The sidebar still follows the current
 browser tab until the owner selects a destination. Page-specific offers remain
-available. Standalone page pickers open the corresponding area through
-`sidepanel.html?area=<id>`; old page URLs and card/advisor aliases still work.
+available. Old page URLs and card/advisor aliases still work.
+
+Every full page carries one sidebar, `site-navigation.js` with
+`components/site-navigation.{js,css}`. It lists every capability with an `href`,
+grouped by the same areas, and Settings; links open in the same tab. A page opts
+in with `<body class="site-page">`, the script and the sheet. Below 720px the
+same links are one scrolling row. Today's home screen, Info's collection and
+Fantasy football have no full page, so they stay in the side panel.
 
 ## Info search and privacy
 

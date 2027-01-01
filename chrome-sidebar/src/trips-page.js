@@ -6,7 +6,6 @@ import {mountTrips} from './trips.js';
 import {tripsOffline} from './trips-offline.js';
 import {deviceCredentials,cloudRequest} from './cloud-storage.js';
 import {createRewardsCapture} from './rewards-capture.js';
-import {CapabilityPicker} from './components/capabilities.js';
 export const mountExtensionTrips=(root,options={})=>{
   const api=globalThis.chrome?.runtime?.id?chrome:null;
   const request=async(action,data={})=>{const r=await api.runtime.sendMessage({type:'ERIC_SETTINGS',action,...data});if(!r?.ok)throw Error(r?.error||'Could not reach the research connection.');return r;};
@@ -27,7 +26,5 @@ export const mountExtensionTrips=(root,options={})=>{
 };
 const root=document.getElementById('trips-root');
 if(root){
-  document.getElementById('trips-navigation').replaceChildren(CapabilityPicker());
   mountExtensionTrips(root,{onSettings:()=>location.assign('settings.html')});
-  await import('./capability-links.js');
 }

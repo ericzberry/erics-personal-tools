@@ -83,6 +83,7 @@ here.
 | **UI-66** | A standalone extension is still drawn, not left to the browser. Its pages ship no bare checkbox — on/off is a `role="switch"` — and no visible native time or date field; a set of values is a row of chips with their own remove glyph, and an action that does not apply is hidden. Stated in full under [From a complaint](#from-a-complaint). | `focus-mail/tests/popup.test.js` |
 | **UI-67** | One search finds everything, from every screen. The field is above the area's tabs in both hosts and covers every store the owner reads; a new store joins it in the same change, and no collection screen adds a second general search. A stored value is never searchable text. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/search.test.js` |
 | **UI-68** | A benefit is said as what it does for him: “You get $7 a month at Dunkin’”, “You can get into … if you …”. Never a benefit's title with an amount beside it. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/perks.test.js` |
+| **UI-69** | A full page is the app. Every full-page screen carries the one shared sidebar with every page on it, always visible, opening in the same tab; no full page navigates by drop-down. Stated in full under [From a complaint](#from-a-complaint). | `chrome-sidebar/tests/site-navigation.test.js` |
 
 ## Ratcheting
 
@@ -911,3 +912,11 @@ Y’”. The wallet had the same facts as titles, amounts and states, which had 
 be translated before they meant anything. The sentence leads, and under it is
 only what the sentence cannot know: which card, what is left, when it ends, and
 whether it still needs enrolling.
+
+**UI-69 — a full page is the app.** *Enforced.* “Just have a full sidebar -
+everywhere it's the full page. Don't require a drop-down. Just make it a
+navigable App.” Each full page had a Choose an area drop-down that opened the
+side panel's narrow screen in another tab, and three pages had no way out at
+all. One sidebar now lists every page, read from the capability registry and
+grouped by area, with the page being read marked. UI-57 still holds for the side
+panel and the phone, where six areas are the menu.

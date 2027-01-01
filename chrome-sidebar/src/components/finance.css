@@ -397,11 +397,6 @@
   .overview-table .overview-row>.overview-cell:has(>.overview-none){display:none}
 }
 .allocation-line--plain{grid-template-columns:minmax(0,1fr) auto auto}
-/* The page's own navigation, held to the page's width and set to one side:
-   the tool list is a way out of the page, not the first thing on it. */
-.ledger-page .capability-navigation{padding:8px max(16px,calc((100% - 1120px)/2 + 40px));background:var(--paper)}
-.ledger-page .capability-navigation .form-field{grid-template-columns:auto minmax(0,260px);align-items:center;justify-content:end;column-gap:10px}
-.ledger-page .capability-navigation label{color:var(--muted);font-size:12px}
 /* A form keeps a readable width on a wide page: the ways a figure gets in are
    the same few fields the side panel holds, and stretched across the page a
    date box a thousand pixels wide is the only thing anyone would notice. */

@@ -2,7 +2,6 @@ import {mountFinance} from './finance.js';
 import {financeOffline} from './finance-offline.js';
 import {readZestimate} from './zestimate.js';
 import {cloudRequest,CONNECTION_KEY} from './cloud-storage.js';
-import {CapabilityPicker} from './components/capabilities.js';
 import {travelChanges} from './travel-changes.js';
 const storage=globalThis.chrome?.storage?.local;
 const credentials={
@@ -48,7 +47,5 @@ export async function openFinanceDetails(api=globalThis.chrome){
 }
 const root=globalThis.document?.getElementById('finance-root');
 if(root){
-  document.getElementById('finance-navigation').replaceChildren(CapabilityPicker());
   mountExtensionFinance(root,{onSettings:()=>location.assign('settings.html')});
-  await import('./capability-links.js');
 }
