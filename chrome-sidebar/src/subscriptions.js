@@ -1,6 +1,7 @@
-import {SubscriptionsView,SubscriptionDetails,subscriptionDetail,subscriptionFields} from './components/subscriptions.js';
+import {SubscriptionsView,SubscriptionDetails,SubscriptionCredits,subscriptionDetail,subscriptionFields} from './components/subscriptions.js';
 import {Button,RecordRow,RowAction,RowLink,EDIT_GLYPH,DELETE_GLYPH,OPEN_GLYPH,Stack,Note,Notice,ActionGroup,AttachmentCard,setStatus} from './components/ui.js';
 import {normalizeSubscription,parseSubscriptionReading,mergeSubscriptionReading,matchingSubscriptions,annualCost,money,estimatedRenewal,subscriptionAlerts,chargeKey} from './subscription-data.js';
+import {findRecurring,recordFor,mergeFound,subscriptionCredits} from './recurring-data.js';
 import {mountVaultGate} from './vault-gate.js';
 import {attachFileDrop} from './components/file-drop.js';
 import {aiConnections} from './ai-connection.js';
@@ -11,11 +12,14 @@ export function researchMarket(language=globalThis.navigator?.language){
   try{const region=new Intl.Locale(language||'en-US').maximize().region;return region?new Intl.DisplayNames(['en'],{type:'region'}).of(region)||'':'';}
   catch{return '';}
 }
-export function mountSubscriptions(root,{credentials,offline,remote,onSettings=()=>{},onChanged=()=>{},vault}={}){
+// `wallet` gives what the cards carry — their credits and offers — so each
+// service can say whether one is at work. `readCards` is the host's ability to
+// open the issuers' pages; the phone has none, and shows what was found.
+export function mountSubscriptions(root,{credentials,offline,remote,wallet=null,readCards=null,onSettings=()=>{},onChanged=()=>{},vault}={}){
   const gate=mountVaultGate(root,{id:'subscriptions-vault',title:'Subscriptions',lockedDetail:'Unlock to review private charges and subscriptions.',...(vault?{vault}:{}),onChange:open=>open?refresh():clear()});
   gate.content.replaceChildren(SubscriptionsView());
   const $=id=>gate.content.querySelector(`#subscriptions-${id}`);
-  let records=[],editing=null,busy=false,loaded=false,generation=0,activeToken='',attachment=null,opened=false,clears=0;
+  let records=[],editing=null,busy=false,loaded=false,generation=0,activeToken='',attachment=null,opened=false,clears=0,held={entries:[],catalogs:[]},reading=null;
   // What happened to one record — alternatives found, a search that failed —
   // is said under that record, and which records' drawers are open survives
   // the list being drawn again.
@@ -40,7 +44,9 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
     for(const r of records.filter(r=>r.state==='Active'&&!r.deleting&&!r.conflict)){const n=annualCost(r);if(n===null)unknown++;else totals.set(r.currency,(totals.get(r.currency)||0)+n);}
     $('total').textContent=[...totals].map(([c,n])=>`${money(n,c)} a year`).concat(unknown?[`${unknown} active with no known yearly cost`]:[]).join(' · ');
     const linked=records.some(r=>r.url);
-    const rows=records.map(r=>{
+    // What needs setting up is what the screen is opened for, so it comes first.
+    const credits=new Map(records.map(r=>[r.id,subscriptionCredits(r,held)])),asks=r=>credits.get(r.id).some(c=>c.setup)?0:1;
+    const rows=[...records].sort((a,b)=>asks(a)-asks(b)).map(r=>{
       const remove=rowAction(DELETE_GLYPH,`Delete ${r.name}`,()=>{confirm.hidden=false;},true);
       const confirm=Stack([Note(`Delete ${r.name} and its saved charges from all devices?`),ActionGroup([action('Delete record',()=>save(r,'DELETE'),'danger'),action('Keep record',()=>{confirm.hidden=true;})],{compact:true})],{hidden:true});
       const due=['Canceled','Not recurring'].includes(r.state)?'':r.renewal||estimatedRenewal(r);
@@ -62,7 +68,7 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
       const find=settled&&r.state==='Active'?action(r.research?'Search again':'Find cheaper alternatives',()=>research(r)):null;
       const entry=RecordRow({title:r.name,figure:r.amount===null?'':money(r.amount,r.currency),detail:subscriptionDetail(r,due),
         notes:alerts.map(a=>a.reason),actions:controls,
-        extra:[r.notes?Note(r.notes):null,decisions.length?ActionGroup(decisions,{compact:true}):null,outcome,
+        extra:[SubscriptionCredits(credits.get(r.id),r.currency),r.notes?Note(r.notes):null,decisions.length?ActionGroup(decisions,{compact:true}):null,outcome,
           SubscriptionDetails(r,{find,open:open.has(r.id),onToggle:shown=>shown?open.add(r.id):open.delete(r.id)}),confirm]});
       entry.dataset.record=r.id;return entry;
     });
@@ -72,7 +78,9 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
     // starts open — once, so a drawer the owner closed stays closed. UI-35.
     if(loaded&&!opened){opened=true;if(!records.length)$('intake').open=true;}
     const settings=Button('Connection settings',{variant:'secondary',size:'compact',disabled:busy});settings.addEventListener('click',onSettings);
-    $('actions').replaceChildren(...(loaded?[]:[settings]));
+    const stop=Button('Stop',{variant:'secondary',size:'compact',disabled:!!reading?.signal.aborted});
+    stop.addEventListener('click',()=>{reading?.abort();status('Stopping…','read-status','progress');render();});
+    $('actions').replaceChildren(...(!loaded?[settings]:!readCards?[]:reading?[stop]:[action('Read cards',readAll,'primary')]));
   }
   // `target` is a status line's id, or a function that says it somewhere else.
   async function run(operation,target='status'){
@@ -93,7 +101,13 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
     finally{if(current===generation){busy=false;render();}}
   }
   async function refresh(){
-    const ok=await run(token=>offline.request(token,'/v1/subscriptions'));
+    const ok=await run(async(token,valid)=>{
+      const result=await offline.request(token,'/v1/subscriptions');
+      // The list stands without the wallet; only its credit lines need one.
+      const found=wallet?await wallet(token).catch(()=>null):null;
+      if(valid()&&found)held=found;
+      return result;
+    });
     // The only thing worth saying about connections is that there is none.
     if(ok&&remote&&globalThis.navigator?.onLine!==false)await run(async(token,valid)=>{
       const note=await reader.note(token);
@@ -103,6 +117,39 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
   }
   async function save(r,method='PUT',target='status'){
     const ok=await run(token=>offline.request(token,`/v1/subscriptions/${r.id}`,{method,value:r}),target);if(ok)onChanged();return ok;
+  }
+  // Every open card, one press: what recurs in their charges joins the list,
+  // and what each charge got back says which credits are at work.
+  async function readAll(){
+    if(reading||busy||!loaded||!gate.unlocked())return;
+    const control=reading=new AbortController(),{signal}=control,before=clears,say=(message,tone='')=>{if(before===clears)status(message,'read-status',tone);};
+    render();say('Opening your cards…','progress');
+    try{
+      const results=await readCards({entries:held.entries,signal,onProgress:text=>{if(!signal.aborted)say(text,'progress');}});
+      if(before!==clears||!gate.unlocked())return;
+      let added=0,updated=0,unsaved=0;
+      const found=findRecurring(results.flatMap(result=>result.charges));
+      const done=!found.length||await run(async(token,valid)=>{
+        let latest=(await offline.request(token,'/v1/subscriptions')).records,last=null;
+        for(const incoming of found){
+          if(!valid())return;
+          const previous=recordFor(latest,incoming),value=mergeFound(previous,incoming);
+          if(previous?.conflict||previous?.deleting)unsaved++;
+          if(!value)continue;
+          const id=previous?.id||crypto.randomUUID();
+          last=await offline.request(token,`/v1/subscriptions/${id}`,{method:'PUT',value:{...value,id,revision:previous?.revision??null}});
+          if(!valid())return;
+          latest=last.records;records=latest;previous?updated++:added++;
+        }
+        return last||{records:latest};
+      },'read-status');
+      if(before!==clears||!done)return;
+      const trouble=results.filter(result=>result.status!=='done');
+      say([added?`Added ${added} subscription${added===1?'':'s'}.`:'',updated?`Updated ${updated}.`:'',!added&&!updated&&results.some(result=>result.cards.length)?'Nothing new on your cards.':'',
+        unsaved?`${unsaved} waiting on a conflict.`:'',...(signal.aborted?['Stopped.']:trouble.map(result=>result.message))].filter(Boolean).join(' '),trouble.length||unsaved||signal.aborted?'alert':'success');
+      if(added||updated)onChanged();
+    }catch(error){say(error.message||'The cards could not be read.','error');}
+    finally{if(reading===control)reading=null;render();}
   }
   function renderAttachment(){
     $('attachment').hidden=!attachment;
@@ -115,14 +162,14 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
   // yet — offline, still loading, another errand running — waits for Read.
   function readOnArrival(){if(attachment?.state==='waiting'&&loaded&&!busy&&globalThis.navigator?.onLine!==false)read();}
   async function read(){
-    const reading=attachment;if(!reading||reading.state!=='waiting')return;
-    reading.state='reading';renderAttachment();
-    status(reading.image?'Reading the image…':'Reading…','intake-status','progress');
+    const file=attachment;if(!file||file.state!=='waiting')return;
+    file.state='reading';renderAttachment();
+    status(file.image?'Reading the image…':'Reading…','intake-status','progress');
     let found=0;
     const done=await run(async(token,valid)=>{
-      const result=await remote(token,`/v1/ai-connections/${await reader.id(token)}/subscription-intake`,{method:'POST',value:{text:reading.text,image:reading.image},maxBytes:1536*1024,timeoutMs:120000});
+      const result=await remote(token,`/v1/ai-connections/${await reader.id(token)}/subscription-intake`,{method:'POST',value:{text:file.text,image:file.image},maxBytes:1536*1024,timeoutMs:120000});
       if(!valid())return;
-      const readings=parseSubscriptionReading({account:result.account,subscriptions:result.subscriptions},{source:reading.label});
+      const readings=parseSubscriptionReading({account:result.account,subscriptions:result.subscriptions},{source:file.label});
       let latest=records;
       for(const incoming of readings){
         if(!valid())return;
@@ -138,14 +185,14 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
     },'intake-status');
     // Read once is read: what it found is in the list, so the file goes. One
     // that failed stays and offers Read, because trying again is the remedy.
-    if(attachment!==reading)return;
+    if(attachment!==file)return;
     if(done){
       attachment=null;renderAttachment();status('','file-status');
       // A statement cut short is said again once its card has gone, because
       // the part that was not read is still the owner's to drop.
       const outcome=found?`Found ${found} possible subscription${found===1?'':'s'} — confirm ${found===1?'it':'them'} above.`:'No subscriptions found on this statement.';
-      status([outcome,reading.cut].filter(Boolean).join(' '),'intake-status',reading.cut?'alert':found?'success':'');
-    }else{reading.state='waiting';renderAttachment();}
+      status([outcome,file.cut].filter(Boolean).join(' '),'intake-status',file.cut?'alert':found?'success':'');
+    }else{file.state='waiting';renderAttachment();}
   }
   async function research(record){
     const country=researchMarket();
@@ -166,7 +213,7 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
     if(!done&&said.get(record.id)?.tone==='progress')said.delete(record.id);
     render();
   }
-  function clear(){generation++;clears++;busy=false;records=[];loaded=false;activeToken='';attachment=null;said.clear();open.clear();reader.forget();researcher.forget();renderAttachment();resetForm();status('');status('','file-status');status('','intake-status');render();}
+  function clear(){generation++;clears++;reading?.abort();reading=null;held={entries:[],catalogs:[]};busy=false;records=[];loaded=false;activeToken='';attachment=null;said.clear();open.clear();reader.forget();researcher.forget();renderAttachment();resetForm();status('');status('','read-status');status('','file-status');status('','intake-status');render();}
   $('form').addEventListener('submit',async e=>{e.preventDefault();if(busy||!loaded)return;try{const values=Object.fromEntries(subscriptionFields.map(k=>[k,$(k).value]));const value=normalizeSubscription({...editing,...values,...(values.state==='Canceled'?{}:{canceledOn:''}),...(editing&&(values.name!==editing.name||values.currency.toUpperCase()!==editing.currency)?{research:null}:{})});if(await save({...value,id:editing?.id||crypto.randomUUID(),revision:editing?.revision??null},'PUT','form-status')){resetForm();$('editor').open=false;}}catch(error){status(error.message,'form-status','error');}});
   $('cancel').addEventListener('click',()=>{resetForm();$('editor').open=false;});
   $('state').addEventListener('change',syncForm);
@@ -196,7 +243,7 @@ export function mountSubscriptions(root,{credentials,offline,remote,onSettings=(
     renderAttachment();readOnArrival();return '';
   }});
   resetForm();renderAttachment();render();if(gate.unlocked())refresh();
-  const reload=()=>{if(!$('editor').open&&!busy&&gate.unlocked())refresh();};
+  const reload=()=>{if(!$('editor').open&&!busy&&!reading&&gate.unlocked())refresh();};
   window.addEventListener('online',reload);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload();});credentials.subscribe?.(()=>{clear();refresh();});
   return {refresh,clear};
 }

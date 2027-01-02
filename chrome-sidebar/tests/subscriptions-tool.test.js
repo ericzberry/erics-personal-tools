@@ -141,3 +141,49 @@ test('cheaper plans are looked for where the browser says the owner is, and the 
   assert.match(root.querySelector('details').textContent,/Streaming Basic.*\$10\.00.*\$120\.00 a year less/s);
   assert.equal(root.querySelector('#subscriptions-country'),null);
 });
+
+// One press reads every open card. What recurs joins the list, what it got back
+// stays with it, and what still needs setting up is at the top.
+const wallet=async()=>({catalogs:[],entries:[{id:'p',kind:'card',name:'Example Platinum',source:'Amex',state:'available'},
+  {id:'c',kind:'benefit',name:'Peloton credit',source:'Amex',value:'$10 a month',state:'activation',card:'p',url:'https://example.com/enroll'}]});
+const recent=(months,day)=>{const d=new Date();return `${new Date(Date.UTC(d.getFullYear(),d.getMonth()-months,day)).toISOString().slice(0,10)}`;};
+const bills=(description,amount)=>[3,2,1].map(ago=>({on:recent(ago,20),description,amount,category:'',card:'Example Platinum',digits:'1111'}));
+test('Read cards fills the list from every card and says which credits are not set up',async()=>{
+  const {root}=setup();const offline=store([{id:'n',name:'Netflix',account:'Example Platinum',currency:'USD',amount:20,cycle:'monthly',state:'Active'}]);let release,asked=null;
+  mountSubscriptions(root,{vault,credentials,offline,remote:async()=>({connections:[]}),wallet,readCards:options=>{asked=options;options.onProgress('Reading Example Platinum…');return new Promise(done=>{release=done;});}});
+  await ready(root);
+  const top=()=>[...root.querySelectorAll('#subscriptions-actions button')].map(b=>b.textContent);
+  assert.deepEqual(top(),['Read cards']);
+  root.querySelector('#subscriptions-actions button').click();
+  await settle(()=>root.querySelector('#subscriptions-read-status').textContent==='Reading Example Platinum…');
+  assert.deepEqual(top(),['Stop']);
+  assert.equal(asked.entries.length,2,'the wallet says which cards are open');
+  const credit={on:recent(1,21),description:'Platinum Digital Entertainment Credit',amount:-19,category:'',card:'Example Platinum',digits:'1111'};
+  release([{status:'done',cards:['Example Platinum'],charges:[...bills('NETFLIX.COM',20),...bills('PELOTON',50),...bills('DISNEY PLUS',19),credit]},{status:'signin',message:'Sign in to Chase, then press Read cards again.',cards:[],charges:[]}]);
+  await settle(()=>top()[0]==='Read cards');
+  assert.equal(root.querySelector('#subscriptions-read-status').textContent,'Added 2 subscriptions. Updated 1. Sign in to Chase, then press Read cards again.');
+  const rows=[...root.querySelectorAll('#subscriptions-records > .record-row')],named=rows.map(r=>r.querySelector('.record-name').textContent);
+  assert.equal(named[0],'Peloton','what needs setting up is first');
+  assert.match(rows[0].textContent,/Not set up · Peloton credit on Example Platinum/);
+  assert.equal(rows[0].querySelector('.subscription-credits a').getAttribute('href'),'https://example.com/enroll');
+  assert.match(rows[named.indexOf('Disney+')].textContent,/Fully refunded/);
+  assert.equal(rows[named.indexOf('Netflix')].querySelector('.subscription-credits'),null,'a service with no credit says nothing');
+  assert.equal(offline.saved.records.length,3);
+});
+
+test('a host that cannot open the issuers’ pages offers no button, and a wallet that fails leaves the list',async()=>{
+  const {root}=setup();const offline=store([{name:'Netflix',currency:'USD',amount:20,cycle:'monthly',state:'Active'}]);
+  mountSubscriptions(root,{vault,credentials,offline,remote:async()=>({connections:[]}),wallet:async()=>{throw Error('offline');}});
+  await ready(root);
+  assert.equal(root.querySelectorAll('#subscriptions-actions button').length,0);
+  assert.equal(root.querySelectorAll('#subscriptions-records > .record-row').length,1);
+});
+
+test('locking while the cards are read drops the reading',async()=>{
+  const {root}=setup();const offline=store([]);let release,signal;
+  const tool=mountSubscriptions(root,{vault,credentials,offline,remote:async()=>({connections:[]}),wallet,readCards:options=>{signal=options.signal;return new Promise(done=>{release=done;});}});
+  await ready(root);root.querySelector('#subscriptions-actions button').click();
+  await settle(()=>release);tool.clear();assert.equal(signal.aborted,true);
+  release([{status:'done',cards:['x'],charges:bills('NETFLIX.COM',20)}]);await new Promise(r=>setTimeout(r,20));
+  assert.equal(offline.saved.records.length,0);
+});

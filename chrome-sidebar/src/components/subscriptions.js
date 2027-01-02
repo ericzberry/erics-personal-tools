@@ -11,6 +11,7 @@ export function SubscriptionsView(){
   const field=(key,label,kind='text',extra={})=>FormField({id:`subscriptions-${key}`,label,kind,...extra});
   return Stack([
     ToolTitle('Subscriptions',{actionsId:'subscriptions-actions',statusId:'subscriptions-status'}),
+    Notice('',{id:'subscriptions-read-status'}),
     Note('',{id:'subscriptions-total'}),
     // A run of records, so the last one does not close on a rule of its own
     // just above the rule that opens the drawer under it.
@@ -51,6 +52,25 @@ export function subscriptionDetail(r,due){
     due?`${r.renewal?'Renews':'Next charge about'} ${shortDate(due)}`:'',
     r.pending?(r.conflict?'Conflict':r.deleting?'Pending deletion':'Waiting to sync'):''].filter(Boolean).join(' · ');
 }
+// What the owner's cards give back on a service, one line each: what is at work
+// in the quiet tone, what needs setting up in the one that asks. The link goes
+// where it is set up, and is there only while there is something to do.
+const CREDIT_LINE={
+  back:c=>`${c.full?'Fully refunded':`${money(c.amount,c.currency)} back`} ${shortDate(c.on)}`,
+  activate:c=>`Not set up · ${c.name} on ${c.card}`,
+  move:c=>`Not used · ${c.name} needs ${c.card}`,
+  waiting:c=>`Nothing back yet · ${c.name} on ${c.card}`,
+  offer:c=>`Offer not added · ${[c.value,c.card].filter(Boolean).join(' · ')}`,
+  added:c=>`Offer added · ${[c.value,c.card].filter(Boolean).join(' · ')}`
+};
+export function SubscriptionCredits(credits,currency){
+  if(!credits.length)return null;
+  return Stack(credits.map(c=>{
+    const text=CREDIT_LINE[c.kind]({...c,currency});
+    const line=Notice(text,{tone:c.setup?'alert':['back','added'].includes(c.kind)?'success':''});
+    return c.setup&&c.url?Stack([line,RowLink(OPEN_GLYPH,`Open ${c.name}`,c.url,{rel:'noopener noreferrer'})],{className:'record-line'}):line;
+  }),{className:'subscription-credits'});
+}
 // Everything a record holds beyond its line, in one drawer named for what is
 // in it: the charges it was found from, and cheaper alternatives. `find` is the
 // button that looks for them; it is offered only for a service in use, so a
@@ -61,7 +81,7 @@ export function SubscriptionDetails(record,{find=null,open=false,onToggle}={}){
   const title=[charges.length?'Charges':'',find||r?'alternatives':''].filter(Boolean).join(' and ');
   const current=annualCost(record);
   const drawer=Disclosure(title[0].toUpperCase()+title.slice(1),[
-    ...[...charges].reverse().map(c=>RecordRow({title:shortDate(c.on),figure:money(c.amount,record.currency),detail:[c.description,c.source].filter(Boolean).join(' · ')})),
+    ...[...charges].reverse().map(c=>RecordRow({title:shortDate(c.on),figure:money(c.amount,record.currency),detail:[c.description,c.source,c.back?`${money(c.back,record.currency)} back`:''].filter(Boolean).join(' · ')})),
     ...(r?[
       Stack([Strong('Cheaper alternatives',{className:'record-name'}),Label(`checked ${shortDate(r.checked)}`,{className:'record-meta'})],{className:'record-head'}),
       ...(r.options.length?[]:[Note(r.summary)]),

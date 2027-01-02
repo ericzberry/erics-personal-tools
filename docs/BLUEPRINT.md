@@ -587,6 +587,9 @@ is what one row says once opened and `attention-place.js` where pressing it goes
 `components/attention.js` render it, with `attention-stores.js` wiring extension
 stores. `subscription-data.js`, `subscriptions-offline.js`, `subscriptions.js`
 and `components/subscriptions.js` own subscription validation, storage and UI.
+`recurring-data.js` (shared with mobile) finds what recurs in card charges and matches
+it to the wallet's credits. Extension-only `card-activity.js` and `activity-page.js`
+read those charges from the issuers' pages.
 Mobile copies all except extension-only `attention-stores.js` and page controllers;
 its existing stores are passed directly. All copied modules are in its offline shell.
 

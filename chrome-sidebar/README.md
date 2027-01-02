@@ -4497,3 +4497,15 @@ what each person has used. Whoever made a saved irrevocable trust is listed
 there, with used as Not recorded until a gift or gift tax return is added.
 `tools-api/scripts/planning.mjs` saves a record read outside the app. Checked in
 `tests/planning-data.test.js`. Archive: `release/erics-sidebar-0.6.325.zip`.
+
+## Subscriptions read from every card (0.6.326 / mobile 0.1.269)
+
+Subscriptions has Read cards: it opens each issuer the wallet has an open card
+with, reads about two years of charges over the session already there, and lists
+what recurs. Each service says what its cards give back: refunded, not set up, on
+a different card, or an offer not added. What needs setting up comes first. The
+finding is done on the device, with no AI. The phone shows the list and has no
+button. See [attention and subscriptions](../docs/ATTENTION.md#reading-the-cards).
+Checked in `tests/recurring-data.test.js`, `tests/card-activity.test.js` and
+`tests/subscriptions-tool.test.js`. Not yet run end to end on a live account.
+Archive: `release/erics-sidebar-0.6.326.zip`.

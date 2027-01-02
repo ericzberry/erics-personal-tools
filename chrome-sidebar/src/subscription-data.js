@@ -43,7 +43,7 @@ export function normalizeSubscription(input,previous={}){
   try{new Intl.NumberFormat('en',{style:'currency',currency});}catch{fail('Check the currency.');}
   const notice=Number(v.notice??14);if(!Number.isInteger(notice)||notice<0||notice>365)fail('Choose 0–365 days of notice.');
   if(!Array.isArray(v.charges??[])||(v.charges??[]).length>120)fail('Save up to 120 charge observations.');
-  const charges=(v.charges??[]).map(c=>{const on=day(c.on);const value=amount(c.amount);if(!on||value===null)fail('Each charge needs its date and amount.');return {on,amount:value,description:text(c.description??'',180,'charge description',true),source:text(c.source??'',120,'statement label')};});
+  const charges=(v.charges??[]).map(c=>{const on=day(c.on);const value=amount(c.amount);if(!on||value===null)fail('Each charge needs its date and amount.');const back=amount(c.back);return {on,amount:value,description:text(c.description??'',180,'charge description',true),source:text(c.source??'',120,'statement label'),...(back?{back}:{})};});
   const reviewedCharges=v.reviewedCharges??[];
   if(!Array.isArray(reviewedCharges)||reviewedCharges.length>120||reviewedCharges.some(k=>typeof k!=='string'||k.length>1200))fail('Check the reviewed charge evidence.');
   const evidence=new Set(charges.map(chargeKey));

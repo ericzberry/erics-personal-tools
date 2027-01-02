@@ -20,6 +20,7 @@ import {mountReminders} from './shared/reminders.js';
 import {mountHome} from './shared/home.js';
 import {mountCapture} from './shared/capture.js';
 import {mountPushBridge} from './push-bridge.js';
+import {walletHoldings} from './shared/recurring-data.js';
 import {captureStores} from './shared/capture-stores.js';
 import {mountGifts} from './shared/gifts.js';
 import {mountSizes} from './shared/sizes.js';
@@ -101,7 +102,7 @@ const aiLibrary=mountLibrary(document.getElementById('capability-ai'),{kind:'ai'
 }});
 async function connectionChanged(){try{if(await credentials.get())await aiLibrary.refresh();else {aiLibrary.clear();subscriptionTool.clear();attentionTool.clear();rewardTool.clear();financeTool.clear();planningTool.clear();personalTool.clear();healthTool.clear();reminderTool.clear();giftTool.clear();sizeTool.clear();replacementTool.clear();tripTool.clear();peopleTool.clear();taxTool.clear();infoTool.clear();searchTool.wipe();}}catch{aiLibrary.clear();}}
 const travelTool=mountTravel(document.getElementById('capability-travel'),{credentials,offline:travelStore,showNumbers:true,request:travelStore.request,connectionRoot:document.getElementById('capability-connection'),onConnectionChange:connectionChanged});
-const subscriptionTool=mountSubscriptions(document.getElementById('capability-subscriptions'),{credentials,offline:subscriptionStore,remote:cloudRequest,onSettings:openSettings});
+const subscriptionTool=mountSubscriptions(document.getElementById('capability-subscriptions'),{credentials,offline:subscriptionStore,remote:cloudRequest,wallet:walletHoldings(rewardStore,programStore),onSettings:openSettings});
 const attentionTool=mountAttention(document.getElementById('capability-attention'),{credentials,automatic:false,stores:{reminders:reminderStore,rewards:rewardStore,travel:travelStore,personal:personalStore,finance:financeStore,subscriptions:subscriptionStore},context:{wallet:walletStore,perks:stores.perks},onSettings:openSettings,onOpen:(id,recordId,destination=id,{query='',scope='cards'}={})=>id==='rewards'?openRecord({tool:'rewards',scope,view:'wallet',query},''):openSaved(id,recordId,destination)});
 const rankings=mountLibrary(document.getElementById('capability-rankings'),{kind:'rankings',load:async()=>({value:await (await fetch('/app/data/rankings-2026.json')).json()})});
 await rankings.refresh();

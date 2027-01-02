@@ -61,7 +61,7 @@ on device. Text is limited to 24,000 characters; the part past the limit is
 named on the card and again after the reading, never silently dropped. Raw files
 and raw statement text stay in memory and are discarded on removal or locking. The selected AI provider receives statement
 text or an image, not all saved accounts. Scanned PDFs without a text layer need
-a readable image or pasted text. No bank connection or background inbox scan exists.
+a readable image or pasted text. No background inbox scan exists.
 
 The reading returns up to 40 possible services with real dated debit evidence,
 and the card the statement is for as the statement names it ("Amex Platinum"),
@@ -92,6 +92,30 @@ last observed date plus that interval and are labeled estimates. They do not rol
 past today silently: an overdue estimate stays for review until new evidence or a
 confirmed decision date is saved. Confirmed dates also remain until reviewed;
 there is no assumption that a bill was paid or a service renewed.
+
+## Reading the cards
+
+Read cards, in the extension only, opens each issuer the wallet has a card with
+(`card-activity.js`, and `activity-page.js` inside the page) over the session
+already there, and reads about two years of charges off every open card. It never
+signs in, types, or opens a canceled or closed card; signing out, an error or
+Stop ends that issuer's turn, and a card half read counts for nothing. The phone
+shows what was found and has no button.
+
+`recurring-data.js` finds what recurs on the device, with no AI: services known
+to bill again, card fees, and any merchant taking about the same amount at a
+regular interval. Rides, food, groceries and payments are not candidates, and a
+service that has stopped is left out. An unmistakable one is saved as Active;
+one charge, or a name several services share (Apple), is saved as Review. Charges
+stay in memory; a new record keeps its last 14. Unlike a statement, a reading of
+the cards does move a record to the card the service was last charged to, because
+that card decides which credits apply. Terms, notes and Not recurring stay.
+
+A charge that got money back keeps the amount as `back`. Under each service, one
+line per credit or offer the wallet holds for it: refunded, not set up, on a
+different card, nothing back yet, or an offer not added. Services with something
+to set up are listed first. Credits are only as complete as the wallet; Cards &
+benefits is where they are read.
 
 ## Cheaper alternatives
 

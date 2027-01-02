@@ -42,9 +42,24 @@ const connected=async(token,path)=>path==='/v1/ai-connections'?{connections:[{id
   :path.endsWith('/subscription-intake')?reading:{};
 const unconnected=async(token,path)=>path==='/v1/ai-connections'?{connections:[]}:{};
 
+// What the cards carry and one reading of them: made-up merchants' prices on
+// made-up cards, recent enough that each still counts as running.
+const entries=[{id:'p',kind:'card',name:'Example Platinum Card',source:'Amex',state:'available'},{id:'r',kind:'card',name:'Example Reserve',source:'Chase',state:'available'},
+  {id:'c1',kind:'benefit',name:'Peloton membership credit',source:'Chase',value:'$10 a month',state:'activation',card:'r',url:'https://example.com/activate'},
+  {id:'c2',kind:'benefit',name:'Digital Entertainment Credit',source:'Amex',value:'Up to $25 a month',state:'available',card:'p'},
+  {id:'c3',kind:'benefit',name:'Wireless credit',source:'Amex',value:'$10 a month',state:'available',card:'p'}];
+const catalogs=[{id:'amex-offers',offers:[{key:'k',name:'Audible',summary:'Spend $14 or more, get $7 back',card:'Example Platinum Card',badge:'',dates:''}]}];
+const ago=(months,day)=>{const now=new Date();return new Date(Date.UTC(now.getFullYear(),now.getMonth()-months,day)).toISOString().slice(0,10);};
+const bill=(description,amount,card,digits,day=12)=>[4,3,2,1].map(months=>({on:ago(months,day),description,amount,category:'',card,digits}));
+const activity=[...bill('PELOTON MEMBERSHIP',49.99,'Example Reserve','2222'),...bill('DISNEY PLUS',19,'Example Platinum Card','1111',20),
+  ...[4,3,2,1].map(months=>({on:ago(months,21),description:'Platinum Digital Entertainment Credit',amount:-19,category:'',card:'Example Platinum Card',digits:'1111'})),
+  ...bill('Verizon Wireless',140,'Example Reserve','2222',25),...bill('AUDIBLE',14.95,'Example Platinum Card','1111',22),...bill('Apple Digital Services',42.45,'Example Reserve','2222',24),
+  {on:ago(2,3),description:'ANNUAL MEMBERSHIP FEE',amount:795,category:'',card:'Example Reserve',digits:'2222'}];
+const readCards=async({onProgress})=>{onProgress('Reading Example Platinum Card…');await new Promise(resolve=>setTimeout(resolve,50));return [{status:'done',cards:['Example Platinum Card','Example Reserve'],charges:activity}];};
 const root=document.getElementById('subscription-states');
 for(const [label,list,remote,after] of [
   ['Saved services · a candidate awaiting review',records,connected,null],
+  ['Every card read · what needs setting up comes first',[],connected,'cards'],
   ['Nothing saved yet',[],connected,null],
   ['A statement read on arrival · what it found is in the list',[],connected,'read'],
   ['No AI connection saved · the file waits with Read',[],unconnected,'read'],
@@ -56,9 +71,10 @@ for(const [label,list,remote,after] of [
   heading.style.cssText='font:600 12px/1.4 system-ui;margin:16px 0 8px;color:#666';
   const host=document.createElement('div');
   root.append(heading,host);
-  const tool=mountSubscriptions(host,{credentials,offline:store(list),remote,vault});
+  const tool=mountSubscriptions(host,{credentials,offline:store(list),remote,vault,wallet:async()=>({entries,catalogs}),readCards});
   await tool.refresh();
-    if(after){
+  if(after==='cards'){for(let turn=0;turn<40&&host.querySelector('#subscriptions-actions button')?.disabled!==false;turn++)await new Promise(resolve=>setTimeout(resolve,50));host.querySelector('#subscriptions-actions button').click();await new Promise(resolve=>setTimeout(resolve,300));}
+  else if(after){
     // Driven through the real drop zone, so the status line is the one the
     // reader actually sets: a half-read file warns, a failed one errors.
     const body=after==='failed'?'':`ACME BANK · Statement of account\n${'07/25  MERCHANT NAME 866-000-0000 CA  4.30\n'.repeat(after==='trimmed'?700:40)}`;
